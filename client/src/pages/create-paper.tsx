@@ -13,13 +13,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import { type QuestionItem } from "@shared/schema";
 import { Link } from "wouter";
 
-type Step = "upload" | "edit" | "preview";
+type Step = "upload" | "ocr-preview" | "edit" | "preview";
 
 export default function CreatePaper() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [step, setStep] = useState<Step>("upload");
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
+  const [rawOcrText, setRawOcrText] = useState("");
   
   // Form State
   const [schoolName, setSchoolName] = useState("");
@@ -39,23 +40,26 @@ export default function CreatePaper() {
     
     try {
       const result = await ocrMutation.mutateAsync(file);
-      
-      // Simple logic to split text into questions for MVP
-      // In reality, this would be more sophisticated on the backend
-      const rawLines = result.text.split('\n').filter(line => line.trim().length > 5);
-      const newQuestions: QuestionItem[] = rawLines.map((text, i) => ({
-        id: Math.random().toString(36).substr(2, 9),
-        text: text.trim(),
-        type: 'question',
-        marks: 5
-      }));
-
-      setQuestions(prev => [...prev, ...newQuestions]);
-      setStep("edit");
-      toast({ title: "Scan Complete", description: `Extracted ${newQuestions.length} questions from image.` });
+      setRawOcrText(result.text);
+      setStep("ocr-preview");
+      toast({ title: "Scan Complete", description: "Review and refine the extracted text." });
     } catch (error) {
       toast({ title: "Scan Failed", description: "Could not read text from image. Please try again.", variant: "destructive" });
     }
+  };
+
+  const processRawOcr = () => {
+    // Simple logic to split text into questions for MVP
+    const rawLines = rawOcrText.split('\n').filter(line => line.trim().length > 5);
+    const newQuestions: QuestionItem[] = rawLines.map((text, i) => ({
+      id: Math.random().toString(36).substr(2, 9),
+      text: text.trim(),
+      type: 'question',
+      marks: 5
+    }));
+
+    setQuestions(prev => [...prev, ...newQuestions]);
+    setStep("edit");
   };
 
   const handleUpdateQuestion = (id: string, text: string) => {
@@ -154,6 +158,37 @@ export default function CreatePaper() {
             <div className="text-center mt-8">
               <Button variant="ghost" onClick={() => setStep("edit")}>
                 Skip upload, type manually <ChevronRight className="w-4 h-4 ml-1" />
+              </Button>
+            </div>
+          </motion.div>
+        )}
+
+        {step === "ocr-preview" && (
+          <motion.div 
+            key="ocr-preview"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="max-w-3xl mx-auto space-y-6"
+          >
+            <div className="bg-card border rounded-2xl p-6 shadow-sm">
+              <h3 className="text-xl font-bold font-display mb-4">Review Extracted Text</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                We've scanned your image. Please fix any errors before we format it into a question paper.
+              </p>
+              <textarea
+                value={rawOcrText}
+                onChange={(e) => setRawOcrText(e.target.value)}
+                className="w-full min-h-[400px] p-4 rounded-xl border-2 border-muted bg-muted/30 focus:border-primary focus:ring-4 focus:ring-primary/5 outline-none transition-all text-lg leading-relaxed font-sans"
+                placeholder="Extracted text will appear here..."
+              />
+            </div>
+            <div className="flex justify-between items-center">
+              <Button variant="ghost" onClick={() => setStep("upload")}>
+                <ArrowLeft className="w-4 h-4 mr-2" /> Retake Photo
+              </Button>
+              <Button size="lg" onClick={processRawOcr} className="px-8">
+                Confirm & Format <ChevronRight className="w-4 h-4 ml-2" />
               </Button>
             </div>
           </motion.div>
@@ -285,11 +320,14 @@ export default function CreatePaper() {
 }
 
 function StepIndicator({ current, step, label, number }: { current: Step, step: Step, label: string, number: number }) {
-  const steps = ["upload", "edit", "preview"];
+  const steps: Step[] = ["upload", "ocr-preview", "edit", "preview"];
   const currentIndex = steps.indexOf(current);
   const stepIndex = steps.indexOf(step);
   const isActive = currentIndex >= stepIndex;
   const isCurrent = current === step;
+
+  // We hide the OCR preview step from the indicator to keep it simple for teachers
+  if (step === "ocr-preview") return null;
 
   return (
     <div className="flex flex-col items-center gap-2 bg-background px-4 z-10">
