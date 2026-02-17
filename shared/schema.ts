@@ -13,13 +13,14 @@ export const users = pgTable("users", {
 
 export const papers = pgTable("papers", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull(), // Foreign key to users.id would need relations, simplified here
+  userId: integer("user_id").notNull(),
   title: text("title").notNull(),
   schoolName: text("school_name").notNull(),
   subject: text("subject").notNull(),
   class: text("class").notNull(),
-  content: jsonb("content").notNull(), // Stores the structured questions
+  content: jsonb("content").notNull(), 
   pdfUrl: text("pdf_url"),
+  isWatermarked: boolean("is_watermarked").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -65,7 +66,8 @@ export type GeneratePdfRequest = z.infer<typeof generatePdfRequestSchema>;
 export const generatePdfResponseSchema = z.object({
   pdfUrl: z.string(),
   paperId: z.number(),
-  remainingCredits: z.number()
+  remainingCredits: z.number(),
+  isWatermarked: z.boolean()
 });
 
 export * from "./models/auth";

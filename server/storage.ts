@@ -5,24 +5,32 @@ import {
   type User, type InsertUser,
   type Paper, type InsertPaper
 } from "@shared/schema";
-import { authStorage } from "./replit_integrations/auth/storage"; // Reuse auth storage for user ops
+import { authStorage } from "./replit_integrations/auth/storage";
 
 export interface IStorage {
-  // User operations (extending auth storage effectively)
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUserCredits(userId: number, credits: number): Promise<User>;
+  
+  // New: Find user by Replit Auth sub (string id)
+  getUserByAuthId(authId: string): Promise<User | undefined>;
 
-  // Paper operations
   createPaper(paper: InsertPaper): Promise<Paper>;
   getPaper(id: number): Promise<Paper | undefined>;
   listPapers(userId: number): Promise<Paper[]>;
+  updatePaper(id: number, updates: Partial<InsertPaper>): Promise<Paper>;
 }
 
 export class DatabaseStorage implements IStorage {
   async getUser(id: number): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async getUserByAuthId(authId: string): Promise<User | undefined> {
+    // This assumes username or email link, for MVP we'll use username as the bridge
+    const [user] = await db.select().from(users).where(eq(users.username, authId));
     return user;
   }
 
@@ -61,6 +69,15 @@ export class DatabaseStorage implements IStorage {
       .from(papers)
       .where(eq(papers.userId, userId))
       .orderBy(desc(papers.createdAt));
+  }
+
+  async updatePaper(id: number, updates: Partial<InsertPaper>): Promise<Paper> {
+    const [updated] = await db
+      .update(papers)
+      .set(updates)
+      .where(eq(papers.id, id))
+      .returning();
+    return updated;
   }
 }
 

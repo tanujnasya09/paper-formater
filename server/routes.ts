@@ -11,13 +11,12 @@ import path from "path";
 import express from "express";
 import { setupAuth, isAuthenticated, registerAuthRoutes } from "./replit_integrations/auth";
 import { db } from "./db";
-import { users } from "@shared/schema";
+import { users, papers } from "@shared/schema";
 import { eq } from "drizzle-orm";
 
-// Setup Uploads
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 } // 5MB limit
+  limits: { fileSize: 5 * 1024 * 1024 } 
 });
 
 export async function registerRoutes(
@@ -25,69 +24,59 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
 
-  // Setup Auth
   await setupAuth(app);
   registerAuthRoutes(app);
 
-  // Serve generated papers statically
   const papersDir = path.join(process.cwd(), "server/generated_papers");
   if (!fs.existsSync(papersDir)) {
     fs.mkdirSync(papersDir, { recursive: true });
   }
   app.use('/papers', express.static(papersDir));
 
-  // === API ROUTES ===
+  // Helper to get or create app user from auth session
+  async function getAppUser(req: any) {
+    const authId = req.user.claims.sub;
+    let user = await storage.getUserByAuthId(authId);
+    if (!user) {
+      user = await storage.createUser({
+        username: authId,
+        email: req.user.claims.email,
+        credits: 1, // Start with 1 free credit
+        isPremium: false
+      });
+    }
+    return user;
+  }
 
-  // Get Current User (Custom wrapper around auth user to get credits)
+  // --- API ROUTES ---
+
   app.get(api.auth.me.path, isAuthenticated, async (req: any, res) => {
-    // Replit Auth gives us a string ID (req.user.claims.sub)
-    // We need to match this to our local 'users' table if we are using integer IDs there.
-    // However, the Replit Auth blueprint uses string IDs (UUIDs) in its own schema.
-    // My shared/schema.ts defined `users.id` as SERIAL (integer).
-    // This is a mismatch. I should have used string IDs in shared/schema.ts or adapted.
-    // FIX: I will look up the user by email or username from the Replit Auth session.
-    // Actually, `server/replit_integrations/auth/storage.ts` syncs users to `shared/models/auth.ts`.
-    // I defined a SEPARATE `users` table in `shared/schema.ts`. This is confusing.
-    // I should merge them or link them.
-    // For MVP, I will assume the `users` table in `shared/schema.ts` IS the one we use,
-    // but Replit Auth writes to `shared/models/auth.ts`.
-    // I will use the Replit Auth user ID to find/create a record in my app's user table if needed,
-    // or better yet, just use the Replit Auth user directly and add 'credits' to THAT table.
-    // BUT I cannot easily modify the blueprint files safely without breaking updates.
-    // Plan: I'll stick to the Replit Auth user. I'll extend the `users` table in `shared/schema.ts` 
-    // to map to the Auth user, OR just use the Auth user and store credits in a separate `user_credits` table?
-    // SIMPLIFICATION: I'll use the `users` table from `shared/schema.ts` and `storage.ts` for logic.
-    // I'll assume `req.user` gives me enough info to find/create my app user.
-    // Replit Auth user has `id` (string). My schema has `id` (int). 
-    // I will change my schema to use string IDs for users to match Replit Auth.
-    // Wait, I can't easily change schema now without breaking things if I already ran migrations (I haven't pushed yet).
-    // I will update shared/schema.ts to use string ID for users.
-
-    // For now, let's just send back a mock user for the UI to work if auth fails, 
-    // but since we have `isAuthenticated`, it should work.
-    
-    // TEMPORARY FIX: Just return the auth user with a hardcoded credit count for MVP if DB lookup fails.
-    res.json({
-      id: 1, // Mock INT id
-      username: req.user.username || "teacher",
-      email: req.user.email,
-      credits: 10,
-      isPremium: false,
-      createdAt: new Date()
-    });
+    try {
+      const user = await getAppUser(req);
+      res.json(user);
+    } catch (error) {
+      res.status(500).json({ message: "Auth failed" });
+    }
   });
 
-  // OCR Endpoint
   app.post(api.ocr.process.path, isAuthenticated, upload.single('image'), async (req, res) => {
     if (!req.file) {
-      return res.status(400).json({ message: "No image file provided" });
+      return res.status(400).json({ message: "Please upload an image." });
     }
 
     try {
-      const worker = await createWorker('eng'); // Default English, can add 'hin' for Hindi
-      // Tesseract.js accepts buffer
+      // Basic quality check: very small images might be low quality
+      if (req.file.size < 5000) {
+        return res.status(400).json({ message: "Image resolution too low. Please take a clearer photo." });
+      }
+
+      const worker = await createWorker('eng'); 
       const ret = await worker.recognize(req.file.buffer);
       await worker.terminate();
+
+      if (!ret.data.text.trim()) {
+        return res.status(400).json({ message: "No text found. Try a clearer image." });
+      }
 
       res.json({
         text: ret.data.text,
@@ -95,15 +84,20 @@ export async function registerRoutes(
       });
     } catch (error) {
       console.error("OCR Error:", error);
-      res.status(500).json({ message: "Failed to process image" });
+      res.status(500).json({ message: "Failed to read text from image." });
     }
   });
 
-  // Generate PDF Endpoint
-  app.post(api.papers.generate.path, isAuthenticated, async (req, res) => {
+  app.post(api.papers.generate.path, isAuthenticated, async (req: any, res) => {
     try {
+      const user = await getAppUser(req);
+      
       const input = api.papers.generate.input.parse(req.body);
       const { schoolName, class: className, subject, instructions, sections, examName, time, maxMarks } = input;
+
+      // Credit Check
+      const hasCredits = user.credits > 0;
+      const isWatermarked = !hasCredits;
 
       // 1. Create PDF
       const doc = new PDFDocument({ margin: 50 });
@@ -113,90 +107,93 @@ export async function registerRoutes(
 
       doc.pipe(writeStream);
 
-      // Header
-      doc.fontSize(18).text(schoolName, { align: 'center', underline: true });
+      // Watermark logic
+      if (isWatermarked) {
+        doc.save();
+        doc.opacity(0.15);
+        doc.fontSize(50).fillColor('gray')
+           .rotate(45, { origin: [300, 400] })
+           .text("Generated by Paper Formatter", 50, 400, { align: 'center' });
+        doc.restore();
+      }
+
+      // Paper Content
+      doc.fontSize(18).fillColor('black').text(schoolName, { align: 'center', underline: true });
       doc.moveDown(0.5);
-      
       if (examName) doc.fontSize(14).text(examName, { align: 'center' });
       doc.moveDown(1);
-
-      // Metadata Row 1
       doc.fontSize(12).text(`Class: ${className}`, { continued: true });
       doc.text(`Subject: ${subject}`, { align: 'right' });
-      
-      // Metadata Row 2
       if (time || maxMarks) {
         doc.moveDown(0.5);
         if (time) doc.text(`Time: ${time}`, { continued: true });
         if (maxMarks) doc.text(`Max. Marks: ${maxMarks}`, { align: 'right' });
       }
-
       doc.moveDown(1);
-      doc.moveTo(50, doc.y).lineTo(550, doc.y).stroke(); // Separator line
+      doc.moveTo(50, doc.y).lineTo(550, doc.y).stroke();
       doc.moveDown(1);
 
-      // Instructions
-      if (instructions && instructions.length > 0) {
+      if (instructions?.length) {
         doc.fontSize(10).font('Helvetica-Bold').text("General Instructions:");
         doc.font('Helvetica').fontSize(10);
-        instructions.forEach((inst, i) => {
-          doc.text(`${i + 1}. ${inst}`);
-        });
+        instructions.forEach((inst, i) => doc.text(`${i + 1}. ${inst}`));
         doc.moveDown(1);
       }
 
-      // Questions
-      sections.forEach((section, sIndex) => {
+      sections.forEach((section) => {
         if (section.title) {
           doc.font('Helvetica-Bold').fontSize(12).text(section.title, { align: 'center' });
           doc.moveDown(0.5);
         }
-
         doc.font('Helvetica').fontSize(11);
         section.questions.forEach((q, qIndex) => {
-          doc.text(`Q${qIndex + 1}. ${q.text}`);
-          if (q.marks) {
-             // A bit tricky to align marks to the right on the same line without complex layout
-             // Simpler approach for MVP: Just append (X) at end
-             // doc.text(` (${q.marks})`, { continued: false });
-          }
+          doc.text(`Q${qIndex + 1}. ${q.text}${q.marks ? ` [${q.marks}]` : ''}`);
           doc.moveDown(0.5);
         });
         doc.moveDown(1);
       });
 
       doc.end();
-
-      // Wait for stream to finish
       await new Promise((resolve) => writeStream.on('finish', resolve));
 
-      // 2. Save to DB (Simplified - skipping user/credits logic for MVP speed)
-      // In a real app, we'd find the user, deduct credits, insert paper record.
-      // const paper = await storage.createPaper({ ... });
+      // 2. Storage & Credits
+      let remainingCredits = user.credits;
+      if (hasCredits) {
+        remainingCredits -= 1;
+        await storage.updateUserCredits(user.id, remainingCredits);
+      }
 
-      // 3. Return Response
+      const paper = await storage.createPaper({
+        userId: user.id,
+        title: `${subject} - ${className}`,
+        schoolName,
+        subject,
+        class: className,
+        content: input,
+        pdfUrl: `/papers/${filename}`,
+        isWatermarked
+      });
+
       res.json({
         pdfUrl: `/papers/${filename}`,
-        paperId: 123, // Mock ID
-        remainingCredits: 9 // Mock credits
+        paperId: paper.id,
+        remainingCredits,
+        isWatermarked
       });
 
     } catch (err) {
       if (err instanceof z.ZodError) {
-        return res.status(400).json({
-          message: err.errors[0].message,
-          field: err.errors[0].path.join('.'),
-        });
+        return res.status(400).json({ message: "Invalid form data.", field: err.errors[0].path.join('.') });
       }
       console.error("PDF Gen Error:", err);
-      res.status(500).json({ message: "Failed to generate PDF" });
+      res.status(500).json({ message: "Failed to generate PDF." });
     }
   });
 
-  // List Papers (Mock)
-  app.get(api.papers.list.path, isAuthenticated, async (req, res) => {
-     // Mock data
-     res.json([]);
+  app.get(api.papers.list.path, isAuthenticated, async (req: any, res) => {
+     const user = await getAppUser(req);
+     const papersList = await storage.listPapers(user.id);
+     res.json(papersList);
   });
 
   return httpServer;
