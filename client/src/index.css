@@ -8,66 +8,86 @@
   --font-body: 'DM Sans', sans-serif;
   --font-display: 'Outfit', sans-serif;
 
-  /* Deep Indigo Palette */
-  --background: 220 20% 97%;
-  --foreground: 224 71% 4%;
-  
-  --primary: 243 75% 59%;
-  --primary-foreground: 210 40% 98%;
-  
-  --secondary: 210 40% 96%;
-  --secondary-foreground: 222 47% 11%;
-  
-  --muted: 210 40% 96%;
-  --muted-foreground: 215 16% 47%;
-  
-  --accent: 262 83% 58%;
-  --accent-foreground: 210 40% 98%;
-  
-  --destructive: 0 84% 60%;
+  /* Requested Color Palette */
+  --background: 0 0% 99%;
+  /* #fcfcfc */
+  --foreground: 0 0% 27%;
+  /* #464646 */
+
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 27%;
+
+  --primary: 44 97% 57%;
+  /* #fcc425 */
+  --primary-foreground: 0 0% 20%;
+
+  --secondary: 180 2% 92%;
+  /* #e9eaea */
+  --secondary-foreground: 0 0% 27%;
+
+  --muted: 180 2% 92%;
+  /* #e9eaea */
+  --muted-foreground: 0 0% 45%;
+
+  --accent: 45 88% 79%;
+  /* #fae29b */
+  --accent-foreground: 0 0% 27%;
+
+  --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 210 40% 98%;
 
-  --border: 214 32% 91%;
-  --input: 214 32% 91%;
-  --ring: 243 75% 59%;
-  
-  --radius: 1rem;
+  --border: 240 1% 75%;
+  /* #bebebf */
+  --input: 240 1% 75%;
+  --ring: 44 97% 57%;
+
+  --radius: 1.5rem;
 }
 
 .dark {
-  --background: 224 71% 4%;
-  --foreground: 210 40% 98%;
-  
-  --primary: 243 75% 59%;
-  --primary-foreground: 210 40% 98%;
-  
-  --secondary: 217 19% 27%;
-  --secondary-foreground: 210 40% 98%;
-  
-  --muted: 217 19% 27%;
-  --muted-foreground: 215 20.2% 65.1%;
-  
-  --accent: 262 83% 58%;
-  --accent-foreground: 210 40% 98%;
-  
+  --background: 0 0% 15%;
+  --foreground: 0 0% 99%;
+
+  --primary: 44 97% 57%;
+  --primary-foreground: 0 0% 15%;
+
+  --secondary: 0 0% 27%;
+  --secondary-foreground: 0 0% 99%;
+
+  --muted: 0 0% 27%;
+  --muted-foreground: 240 1% 75%;
+
+  --accent: 45 88% 79%;
+  --accent-foreground: 0 0% 15%;
+
   --destructive: 0 62.8% 30.6%;
   --destructive-foreground: 210 40% 98%;
-  
-  --border: 217 19% 27%;
-  --input: 217 19% 27%;
-  --ring: 243 75% 59%;
+
+  --border: 0 0% 27%;
+  --input: 0 0% 27%;
+  --ring: 44 97% 57%;
 }
 
 @layer base {
-  * {
-    @apply border-border;
+  html {
+    scroll-behavior: smooth;
   }
+
+  * {
+    border-color: hsl(var(--border) / 1);
+  }
+
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary;
     font-family: var(--font-body);
   }
-  
-  h1, h2, h3, h4, h5, h6 {
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-family: var(--font-display);
     @apply font-bold tracking-tight text-foreground;
   }
@@ -75,19 +95,129 @@
 
 @layer utilities {
   .glass-card {
-    @apply bg-white/80 dark:bg-black/40 backdrop-blur-xl border border-white/20 shadow-xl;
+    @apply bg-white/70 dark:bg-black/40 backdrop-blur-2xl border border-white/40 dark:border-white/10;
+    box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
   }
-  
+
   .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-primary to-accent;
+    @apply bg-clip-text text-transparent bg-gradient-to-b from-foreground via-foreground to-foreground/70;
   }
-  
+
+  .bg-grid {
+    background-size: 40px 40px;
+    background-image:
+      linear-gradient(to right, hsl(var(--border) / 0.1) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.1) 1px, transparent 1px);
+  }
+
+  .bg-mesh {
+    background-color: hsl(var(--background));
+    background-image:
+      radial-gradient(at 0% 0%, hsla(44, 97%, 57%, 0.1) 0px, transparent 40%),
+      radial-gradient(at 100% 0%, hsla(45, 88%, 79%, 0.1) 0px, transparent 40%),
+      radial-gradient(at 50% 50%, hsla(44, 97%, 57%, 0.05) 0px, transparent 60%),
+      radial-gradient(at 0% 100%, hsla(180, 2%, 92%, 0.1) 0px, transparent 40%);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .bg-mesh::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    opacity: 0.03;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  /* Animated Stripe-like Gradient Glows */
+  .bg-mesh::before {
+    content: '';
+    position: absolute;
+    width: 60vw;
+    height: 60vh;
+    filter: blur(120px);
+    opacity: 0.2;
+    z-index: -10;
+    border-radius: 50%;
+    animation: float-glow 20s infinite alternate;
+    background: radial-gradient(circle, hsla(44, 97%, 57%, 0.8), transparent 70%);
+    top: -10%;
+    left: -10%;
+  }
+
+  .spotlight {
+    position: relative;
+  }
+
+  .spotlight::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), hsla(44, 97%, 57%, 0.1) 0%, transparent 60%);
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .spotlight:hover::before {
+    opacity: 1;
+  }
+
+  .glow-subtle {
+    box-shadow: 0 0 100px 40px hsla(44, 97%, 57%, 0.03);
+  }
+
+  .logo-carousel-scroll {
+    display: flex;
+    width: fit-content;
+    animation: infinite-scroll 40s linear infinite;
+  }
+
+  @keyframes infinite-scroll {
+    from {
+      transform: translateX(0);
+    }
+
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @keyframes float-glow {
+    0% {
+      transform: translate(0, 0) scale(1);
+    }
+
+    100% {
+      transform: translate(10vw, 5vh) scale(1.1);
+    }
+  }
+
   .animate-in {
-    animation: fadeIn 0.5s ease-out forwards;
+    animation: fadeIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .bg-noise {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    pointer-events: none;
+    opacity: 0.02;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
   }
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

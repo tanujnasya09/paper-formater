@@ -7,11 +7,15 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import CreatePaper from "@/pages/create-paper";
 import Pricing from "@/pages/pricing";
+import AuthPage from "@/pages/auth-page";
+import Dashboard from "@/pages/dashboard";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/dashboard" component={Dashboard} />
+      <Route path="/auth" component={AuthPage} />
       <Route path="/create" component={CreatePaper} />
       <Route path="/pricing" component={Pricing} />
       <Route component={NotFound} />

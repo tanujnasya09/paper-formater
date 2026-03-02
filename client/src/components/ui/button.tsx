@@ -22,7 +22,8 @@ const buttonVariants = cva(
       size: {
         default: "h-11 px-6 py-2",
         sm: "h-9 rounded-lg px-3",
-        lg: "h-14 rounded-2xl px-8 text-base",
+        lg: "h-14 rounded-2xl px-10 text-lg",
+        xl: "h-20 rounded-[2rem] px-14 text-2xl font-black tracking-tight",
         icon: "h-10 w-10",
       },
     },
@@ -35,7 +36,7 @@ const buttonVariants = cva(
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  VariantProps<typeof buttonVariants> {
   asChild?: boolean
 }
 

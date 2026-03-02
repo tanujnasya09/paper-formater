@@ -11,7 +11,7 @@ export function useCreateOrder() {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to create order");
-      return api.payments.createOrder.responses[200].parse(await res.json());
+      return await res.json();
     },
   });
 }
@@ -27,7 +27,7 @@ export function useVerifyPayment() {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Payment verification failed");
-      return api.payments.verify.responses[200].parse(await res.json());
+      return await res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.auth.me.path] });

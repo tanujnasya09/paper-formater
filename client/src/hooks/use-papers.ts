@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, buildUrl, type GeneratePdfRequest } from "@shared/routes";
+import { api, buildUrl } from "@shared/routes";
+import { type GeneratePdfRequest } from "@shared/schema";
 
 export function usePapers() {
   return useQuery({
@@ -8,7 +9,7 @@ export function usePapers() {
       const res = await fetch(api.papers.list.path, { credentials: "include" });
       if (res.status === 401) return null;
       if (!res.ok) throw new Error("Failed to fetch papers");
-      return api.papers.list.responses[200].parse(await res.json());
+      return await res.json();
     },
   });
 }
@@ -21,7 +22,7 @@ export function usePaper(id: number) {
       const res = await fetch(url, { credentials: "include" });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error("Failed to fetch paper");
-      return api.papers.get.responses[200].parse(await res.json());
+      return await res.json();
     },
     enabled: !!id,
   });
@@ -37,13 +38,13 @@ export function useGeneratePaper() {
         body: JSON.stringify(data),
         credentials: "include",
       });
-      
+
       if (!res.ok) {
         if (res.status === 402) throw new Error("Insufficient credits");
         if (res.status === 400) throw new Error("Invalid paper data");
         throw new Error("Failed to generate paper");
       }
-      return api.papers.generate.responses[200].parse(await res.json());
+      return await res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.papers.list.path] });

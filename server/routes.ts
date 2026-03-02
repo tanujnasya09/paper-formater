@@ -1,200 +1,99 @@
-import type { Express } from "express";
-import { createServer, type Server } from "http";
-import { storage } from "./storage";
-import { api, errorSchemas, ocrResponseSchema, generatePdfResponseSchema } from "@shared/routes";
-import { z } from "zod";
-import multer from "multer";
-import { createWorker } from "tesseract.js";
-import PDFDocument from "pdfkit";
-import fs from "fs";
-import path from "path";
-import express from "express";
-import { setupAuth, isAuthenticated, registerAuthRoutes } from "./replit_integrations/auth";
-import { db } from "./db";
-import { users, papers } from "@shared/schema";
-import { eq } from "drizzle-orm";
+/**
+ * routes.ts
+ *
+ * This file is intentionally thin. All business logic lives in:
+ *   - server/services/   — pure logic, no HTTP concerns
+ *   - server/controllers/ — HTTP adapters that call services
+ *
+ * Adding a new feature?
+ *   1. Create a service in server/services/
+ *   2. Create a controller in server/controllers/
+ *   3. Register the route here
+ */
 
+import type { Express } from "express";
+import type { Server } from "http";
+import express from "express";
+import path from "path";
+import multer from "multer";
+import { fileURLToPath } from "url";
+
+import { setupAuth, isAuthenticated } from "./auth";
+import { api } from "./shared/routes";
+
+// Controllers
+import { processOcr } from "./controller/Ocr.controller.js";
+import {
+  generatePaper,
+  getDashboard,
+  getPaper,
+  updatePaper,
+  deletePaper,
+  listPapers,
+  trackView,
+  trackDownload,
+  getUserStats,
+} from "./controller/paper.controller";
+
+// ─── Multer setup ──────────────────────────────────────────────────────────
+// 5 MB file-size limit; buffer is passed directly to the OCR service.
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 } 
+  limits: { fileSize: 5 * 1024 * 1024 },
 });
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// ─── Route registration ────────────────────────────────────────────────────
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Authentication middleware (sets up /api/auth/* routes internally)
+  setupAuth(app);
 
-  await setupAuth(app);
-  registerAuthRoutes(app);
+  // Serve generated PDFs as static files
+  const papersDir = path.join(__dirname, "generated_papers");
+  app.use("/papers", express.static(papersDir));
 
-  const papersDir = path.join(process.cwd(), "server/generated_papers");
-  if (!fs.existsSync(papersDir)) {
-    fs.mkdirSync(papersDir, { recursive: true });
-  }
-  app.use('/papers', express.static(papersDir));
+  // ── OCR ────────────────────────────────────────────────────────────────
+  app.post(
+    api.ocr.process.path,
+    isAuthenticated,
+    upload.single("image"),
+    processOcr
+  );
 
-  // Helper to get or create app user from auth session
-  async function getAppUser(req: any) {
-    const authId = req.user.claims.sub;
-    let user = await storage.getUserByAuthId(authId);
-    if (!user) {
-      user = await storage.createUser({
-        username: authId,
-        email: req.user.claims.email,
-        credits: 1, // Start with 1 free credit
-        isPremium: false
-      });
-    }
-    return user;
-  }
+  // ── Papers ─────────────────────────────────────────────────────────────
 
-  // --- API ROUTES ---
+  // Generate PDF
+  app.post(api.papers.generate.path, isAuthenticated, generatePaper);
 
-  app.get(api.auth.me.path, isAuthenticated, async (req: any, res) => {
-    try {
-      const user = await getAppUser(req);
-      res.json(user);
-    } catch (error) {
-      res.status(500).json({ message: "Auth failed" });
-    }
-  });
+  // Dashboard (with filters, pagination, and stats)
+  app.get("/api/papers/dashboard", isAuthenticated, getDashboard);
 
-  app.post(api.ocr.process.path, isAuthenticated, upload.single('image'), async (req, res) => {
-    if (!req.file) {
-      return res.status(400).json({ message: "Please upload an image." });
-    }
+  // Get user statistics
+  app.get("/api/papers/stats", isAuthenticated, getUserStats);
 
-    try {
-      // Basic quality check: very small images might be low quality
-      if (req.file.size < 5000) {
-        return res.status(400).json({ message: "Image resolution too low. Please take a clearer photo." });
-      }
+  // List all papers (for backwards compatibility)
+  app.get(api.papers.list.path, isAuthenticated, listPapers);
 
-      const worker = await createWorker('eng'); 
-      const ret = await worker.recognize(req.file.buffer);
-      await worker.terminate();
+  // Get single paper
+  app.get("/api/papers/:id", isAuthenticated, getPaper);
 
-      if (!ret.data.text.trim()) {
-        return res.status(400).json({ message: "No text found. Try a clearer image." });
-      }
+  // Update paper metadata
+  app.patch("/api/papers/:id", isAuthenticated, updatePaper);
 
-      res.json({
-        text: ret.data.text,
-        confidence: ret.data.confidence
-      });
-    } catch (error) {
-      console.error("OCR Error:", error);
-      res.status(500).json({ message: "Failed to read text from image." });
-    }
-  });
+  // Delete paper
+  app.delete(api.papers.delete.path, isAuthenticated, deletePaper);
 
-  app.post(api.papers.generate.path, isAuthenticated, async (req: any, res) => {
-    try {
-      const user = await getAppUser(req);
-      
-      const input = api.papers.generate.input.parse(req.body);
-      const { schoolName, class: className, subject, instructions, sections, examName, time, maxMarks } = input;
+  // Track paper view (analytics)
+  app.post("/api/papers/:id/view", isAuthenticated, trackView);
 
-      // Credit Check
-      const hasCredits = user.credits > 0;
-      const isWatermarked = !hasCredits;
-
-      // 1. Create PDF
-      const doc = new PDFDocument({ margin: 50 });
-      const filename = `paper_${Date.now()}.pdf`;
-      const filePath = path.join(papersDir, filename);
-      const writeStream = fs.createWriteStream(filePath);
-
-      doc.pipe(writeStream);
-
-      // Watermark logic
-      if (isWatermarked) {
-        doc.save();
-        doc.opacity(0.15);
-        doc.fontSize(50).fillColor('gray')
-           .rotate(45, { origin: [300, 400] })
-           .text("Generated by Paper Formatter", 50, 400, { align: 'center' });
-        doc.restore();
-      }
-
-      // Paper Content
-      doc.fontSize(18).fillColor('black').text(schoolName, { align: 'center', underline: true });
-      doc.moveDown(0.5);
-      if (examName) doc.fontSize(14).text(examName, { align: 'center' });
-      doc.moveDown(1);
-      doc.fontSize(12).text(`Class: ${className}`, { continued: true });
-      doc.text(`Subject: ${subject}`, { align: 'right' });
-      if (time || maxMarks) {
-        doc.moveDown(0.5);
-        if (time) doc.text(`Time: ${time}`, { continued: true });
-        if (maxMarks) doc.text(`Max. Marks: ${maxMarks}`, { align: 'right' });
-      }
-      doc.moveDown(1);
-      doc.moveTo(50, doc.y).lineTo(550, doc.y).stroke();
-      doc.moveDown(1);
-
-      if (instructions?.length) {
-        doc.fontSize(10).font('Helvetica-Bold').text("General Instructions:");
-        doc.font('Helvetica').fontSize(10);
-        instructions.forEach((inst, i) => doc.text(`${i + 1}. ${inst}`));
-        doc.moveDown(1);
-      }
-
-      sections.forEach((section) => {
-        if (section.title) {
-          doc.font('Helvetica-Bold').fontSize(12).text(section.title, { align: 'center' });
-          doc.moveDown(0.5);
-        }
-        doc.font('Helvetica').fontSize(11);
-        section.questions.forEach((q, qIndex) => {
-          doc.text(`Q${qIndex + 1}. ${q.text}${q.marks ? ` [${q.marks}]` : ''}`);
-          doc.moveDown(0.5);
-        });
-        doc.moveDown(1);
-      });
-
-      doc.end();
-      await new Promise((resolve) => writeStream.on('finish', resolve));
-
-      // 2. Storage & Credits
-      let remainingCredits = user.credits;
-      if (hasCredits) {
-        remainingCredits -= 1;
-        await storage.updateUserCredits(user.id, remainingCredits);
-      }
-
-      const paper = await storage.createPaper({
-        userId: user.id,
-        title: `${subject} - ${className}`,
-        schoolName,
-        subject,
-        class: className,
-        content: input,
-        pdfUrl: `/papers/${filename}`,
-        isWatermarked
-      });
-
-      res.json({
-        pdfUrl: `/papers/${filename}`,
-        paperId: paper.id,
-        remainingCredits,
-        isWatermarked
-      });
-
-    } catch (err) {
-      if (err instanceof z.ZodError) {
-        return res.status(400).json({ message: "Invalid form data.", field: err.errors[0].path.join('.') });
-      }
-      console.error("PDF Gen Error:", err);
-      res.status(500).json({ message: "Failed to generate PDF." });
-    }
-  });
-
-  app.get(api.papers.list.path, isAuthenticated, async (req: any, res) => {
-     const user = await getAppUser(req);
-     const papersList = await storage.listPapers(user.id);
-     res.json(papersList);
-  });
+  // Track paper download (analytics)
+  app.post("/api/papers/:id/download", isAuthenticated, trackDownload);
 
   return httpServer;
 }
