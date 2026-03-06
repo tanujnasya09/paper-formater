@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx index.ts",
+    "dev": "tsx watch index.ts",
     "start": "node dist/index.js",
     "build": "tsc",
     "db:push": "drizzle-kit push",
@@ -26,6 +26,7 @@
     "multer": "^1.4.5-lts.1",
     "pdfkit": "^0.15.0",
     "pg": "^8.13.1",
+    "razorpay": "^2.9.6",
     "sarvamai": "^1.1.4",
     "sharp": "^0.34.5",
     "tesseract.js": "^5.1.1",

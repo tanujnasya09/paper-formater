@@ -2,7 +2,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Download, Sparkles, School, ChevronRight, Zap, TrendingUp } from "lucide-react";
+import { Download, Sparkles, School, ChevronRight, Zap, TrendingUp, ArrowRight } from "lucide-react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 
@@ -52,12 +52,12 @@ export default function LandingPage() {
               </motion.div>
 
               <h1 className="text-6xl md:text-7xl lg:text-8xl font-display font-black tracking-[-0.03em] leading-[1.05] mb-8 text-gradient max-w-4xl">
-                The Future of <br className="hidden md:block" />
-                Educational <span className="text-primary italic">Drafting.</span>
+                Stop Spending <br className="hidden md:block" />
+                Hours on Exam <span className="text-primary italic">Drafting.</span>
               </h1>
 
               <p className="text-lg md:text-xl lg:text-2xl text-[#464646]/70 max-w-2xl mx-auto leading-relaxed font-medium mb-16">
-                Engineered for speed. Designed for precision. Convert any teaching resource into high-fidelity exam papers instantly.
+                Convert scrawled notes or messy PDFs into professional, board-compliant exam papers in seconds. Reclaim your weekends.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-6 items-center justify-center mb-24 w-full">
@@ -66,15 +66,16 @@ export default function LandingPage() {
                   className="h-16 px-12 rounded-[1.25rem] bg-[#464646] text-white hover:bg-black font-black text-xs uppercase tracking-[0.2em] shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98]"
                   onClick={() => setLocation(user ? "/dashboard" : "/auth")}
                 >
-                  {user ? "Enter Workspace" : "Get Started Instantly"}
+                  {user ? "Enter Workspace" : "Try for Free (3 Papers)"}
                   <ChevronRight className="ml-3 w-5 h-5 opacity-50" />
                 </Button>
                 <Button
                   variant="outline"
                   size="xl"
+                  onClick={() => setLocation("/how-it-works")}
                   className="h-16 px-12 rounded-[1.25rem] border-2 border-[#464646]/10 font-black text-xs uppercase tracking-[0.2em] hover:bg-white transition-all hover:scale-[1.02] active:scale-[0.98] text-[#464646]"
                 >
-                  View Sample Papers
+                  See How it Works
                 </Button>
               </div>
             </motion.div>
@@ -95,7 +96,7 @@ export default function LandingPage() {
                 {/* Status Indicator Overlay */}
                 <div className="absolute bottom-10 left-10 hidden md:flex items-center gap-4 glass-card px-6 py-3 rounded-2xl border-white/60 bg-white/80 backdrop-blur-xl shadow-xl">
                   <div className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse" />
-                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#464646]">System Latency 14ms</span>
+                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#464646]">AI Model Ready | 99.8% Accuracy</span>
                 </div>
               </div>
             </motion.div>
@@ -134,8 +135,8 @@ export default function LandingPage() {
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8">
               <div className="md:col-span-7">
                 <FeatureBento
-                  title="Advanced Recognition"
-                  desc="Proprietary OCR engine tuned for handwritten notes, multi-line math, and complex scientific diagrams."
+                  title="Advanced OCR Tuning"
+                  desc="Proprietary engine tuned for handwritten notes, multi-line math, and complex scientific diagrams. No more manual typing."
                   className="h-full bg-primary/5 hover:bg-primary/[0.08]"
                   icon={Sparkles}
                 />
@@ -143,15 +144,15 @@ export default function LandingPage() {
               <div className="md:col-span-5">
                 <FeatureBento
                   title="Board Standards"
-                  desc="CBSE, ICSE, and local State Boards patterns pre-loaded for instant alignment."
+                  desc="CBSE, ICSE, and State Boards patterns pre-loaded for instant alignment. Perfect margins every time."
                   className="h-full bg-secondary/30"
                   icon={School}
                 />
               </div>
               <div className="md:col-span-5">
                 <FeatureBento
-                  title="Instant Print"
-                  desc="High-fidelity export to PDF with zero compression artifacts. Professional margins guaranteed."
+                  title="Time Reclaimed"
+                  desc="Save 40+ minutes per paper. Focus on teaching while we handle the formatting and page logic."
                   className="h-full bg-secondary/30"
                   icon={Download}
                 />
@@ -164,6 +165,14 @@ export default function LandingPage() {
                   icon={TrendingUp}
                 />
               </div>
+            </div>
+            <div className="mt-20 text-center">
+              <Button
+                onClick={() => setLocation("/features")}
+                className="h-16 px-16 rounded-[1.5rem] bg-white border-2 border-slate-200 text-slate-900 hover:bg-slate-50 font-black text-xs uppercase tracking-[0.2em] shadow-xl transition-all"
+              >
+                View All Capabilities <ArrowRight className="ml-3 w-5 h-5 text-primary" />
+              </Button>
             </div>
           </div>
         </section>
@@ -196,7 +205,7 @@ export default function LandingPage() {
           <div className="max-w-7xl mx-auto">
             <div className="text-center mb-24 space-y-6">
               <h2 className="text-3xl md:text-5xl font-black font-display text-[#464646]">Trusted by Experts</h2>
-              <p className="text-[#464646]/60 text-lg max-w-xl mx-auto font-medium">Join 2,000+ educators who are reimagining their workflow.</p>
+              <p className="text-[#464646]/60 text-lg max-w-xl mx-auto font-medium">Join 2,000+ educators who are reclaiming their time.</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
               <TestimonialCard
@@ -225,41 +234,43 @@ export default function LandingPage() {
         <section id="pricing" className="relative w-full py-20 px-6 bg-[#FCFCFC] scroll-mt-24 border-y border-border/20">
           <div className="max-w-7xl mx-auto">
             <div className="text-center mb-24 space-y-6">
-              <h2 className="text-4xl md:text-5xl font-black font-display text-[#464646]">Tiered Access</h2>
-              <p className="text-[#464646]/60 text-lg max-w-xl mx-auto font-medium leading-relaxed">Simple, credit-based pricing for individuals and institutions.</p>
+              <h2 className="text-4xl md:text-5xl font-black font-display text-[#464646]">Paper Packs</h2>
+              <p className="text-[#464646]/60 text-lg max-w-xl mx-auto font-medium leading-relaxed">No subscriptions. No friction. Buy papers as you need them.</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto items-stretch">
               <div className="p-10 rounded-[2.5rem] border border-border/30 bg-white flex flex-col items-center text-center shadow-sm hover:shadow-xl transition-all duration-500 group">
                 <h4 className="text-[10px] font-black font-display uppercase tracking-[0.3em] text-muted-foreground mb-8">Base Tier</h4>
                 <p className="text-5xl font-black mb-10 text-[#464646]">Free</p>
                 <ul className="space-y-5 mb-12 text-sm font-semibold text-[#464646]/70 text-left w-full flex-1">
-                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-primary" /> 1 Initial Paper Credit</li>
-                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-primary" /> Standard OCR Processing</li>
+                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-primary" /> 3 Paper Generations</li>
+                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-primary" /> Standard OCR Engine</li>
                   <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-primary" /> Basic Board Templates</li>
+                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-primary" /> Active Watermark</li>
                 </ul>
-                <Button variant="outline" className="w-full rounded-2xl h-14 border-2 font-black text-xs uppercase tracking-widest hover:bg-muted" onClick={() => setLocation("/auth")}>Get Started</Button>
+                <Button variant="outline" className="w-full rounded-2xl h-14 border-2 font-black text-xs uppercase tracking-widest hover:bg-muted" onClick={() => setLocation("/auth")}>Get Started Free</Button>
               </div>
               <div className="p-10 rounded-[3rem] border-4 border-primary bg-white shadow-2xl shadow-primary/10 flex flex-col items-center text-center relative overflow-hidden z-10 scale-105">
                 <div className="absolute top-6 right-8"><Zap className="w-6 h-6 text-primary fill-primary animate-pulse" /></div>
-                <h4 className="text-[10px] font-black font-display uppercase tracking-[0.3em] text-primary mb-8">Professional</h4>
+                <h4 className="text-[10px] font-black font-display uppercase tracking-[0.3em] text-primary mb-8">Starter Pack</h4>
                 <p className="text-6xl font-black mb-10 text-[#464646]">₹99</p>
                 <ul className="space-y-5 mb-12 text-sm font-bold text-[#464646] text-left w-full flex-1">
-                  <li className="flex items-center gap-4"><Sparkles className="w-4 h-4 text-primary" /> 10 Premium Credits</li>
-                  <li className="flex items-center gap-4"><Sparkles className="w-4 h-4 text-primary" /> Priority Neural OCR</li>
+                  <li className="flex items-center gap-4"><Sparkles className="w-4 h-4 text-primary" /> 3 Professional Papers</li>
+                  <li className="flex items-center gap-4"><Sparkles className="w-4 h-4 text-primary" /> No Watermark</li>
+                  <li className="flex items-center gap-4"><Sparkles className="w-4 h-4 text-primary" /> AI-Powered OCR</li>
                   <li className="flex items-center gap-4"><Sparkles className="w-4 h-4 text-primary" /> Custom School Branding</li>
-                  <li className="flex items-center gap-4"><Sparkles className="w-4 h-4 text-primary" /> Export in High-Res PDF</li>
                 </ul>
-                <Button className="w-full rounded-2xl h-16 shadow-xl shadow-primary/25 font-black text-xs uppercase tracking-widest bg-primary hover:bg-primary/90" onClick={() => setLocation("/pricing")}>Buy Credit Pack</Button>
+                <Button className="w-full rounded-2xl h-16 shadow-xl shadow-primary/25 font-black text-xs uppercase tracking-widest bg-primary hover:bg-primary/90" onClick={() => setLocation("/pricing")}>Buy This Pack</Button>
               </div>
               <div className="p-10 rounded-[2.5rem] border border-border/30 bg-white flex flex-col items-center text-center shadow-sm hover:shadow-xl transition-all duration-500">
-                <h4 className="text-[10px] font-black font-display uppercase tracking-[0.3em] text-muted-foreground mb-8">Institutional</h4>
-                <p className="text-5xl font-black mb-10 text-[#464646]">₹499</p>
+                <h4 className="text-[10px] font-black font-display uppercase tracking-[0.3em] text-muted-foreground mb-8">Exam Pack</h4>
+                <p className="text-5xl font-black mb-10 text-[#464646]">₹299</p>
                 <ul className="space-y-5 mb-12 text-sm font-semibold text-[#464646]/70 text-left w-full flex-1">
-                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-[#464646]/30" /> 100 General Credits</li>
-                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-[#464646]/30" /> Multi-Teacher Sync</li>
-                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-[#464646]/30" /> Admin Dashboard</li>
+                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-[#464646]/30" /> 20 Professional Papers</li>
+                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-[#464646]/30" /> Priority Processing</li>
+                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-[#464646]/30" /> Full Template Access</li>
+                  <li className="flex items-center gap-3"><div className="w-1.5 h-1.5 rounded-full bg-[#464646]/30" /> Never Expires</li>
                 </ul>
-                <Button variant="outline" className="w-full rounded-2xl h-14 border-2 font-black text-xs uppercase tracking-widest hover:bg-muted" onClick={() => setLocation("/pricing")}>Contact Sales</Button>
+                <Button variant="outline" className="w-full rounded-2xl h-14 border-2 font-black text-xs uppercase tracking-widest hover:bg-muted" onClick={() => setLocation("/pricing")}>Buy Best Value</Button>
               </div>
             </div>
           </div>

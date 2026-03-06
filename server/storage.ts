@@ -13,6 +13,16 @@ import {
   type PaperAnalytic,
   type Payment,
   type InsertPayment,
+  type BatchOcrJob,
+  type InsertBatchOcrJob,
+  type BatchOcrFile,
+  type InsertBatchOcrFile,
+  type Folder,
+  type InsertFolder,
+  type UpdateFolder,
+  batchOcrJobs,
+  batchOcrFiles,
+  folders,
 } from "./shared/schema";
 
 // ── Interfaces ──────────────────────────────────────────────────────────
@@ -24,6 +34,7 @@ export interface DashboardFilters {
   subject?: string;
   class?: string;
   searchQuery?: string;
+  folderId?: number;
   page?: number;
   limit?: number;
 }
@@ -81,7 +92,26 @@ export interface IStorage {
     totalQuestions: number;
     totalCreditsUsed: number;
     totalSpent: number;
+    hoursSaved: number;
   }>;
+
+  // ── Batch OCR ──────────────────────────────────────────────────
+  createBatchOcrJob(job: InsertBatchOcrJob): Promise<BatchOcrJob>;
+  updateBatchOcrJob(id: number, updates: Partial<BatchOcrJob>): Promise<BatchOcrJob>;
+  getBatchOcrJob(id: number): Promise<BatchOcrJob | undefined>;
+  getBatchOcrFiles(jobId: number): Promise<BatchOcrFile[]>;
+  createBatchOcrFile(file: InsertBatchOcrFile): Promise<BatchOcrFile>;
+  updateBatchOcrFile(id: number, updates: Partial<BatchOcrFile>): Promise<BatchOcrFile>;
+  getUserBatchJobs(userId: number): Promise<BatchOcrJob[]>;
+
+  // ── Folders ───────────────────────────────────────────────────
+  createFolder(folder: InsertFolder): Promise<Folder>;
+  getFolder(id: number): Promise<Folder | undefined>;
+  listFolders(userId: number): Promise<Folder[]>;
+  updateFolder(id: number, updates: UpdateFolder): Promise<Folder>;
+  deleteFolder(id: number): Promise<void>;
+  movePaperToFolder(paperId: number, folderId: number | null): Promise<Paper>;
+  getPapersInFolder(folderId: number): Promise<Paper[]>;
 }
 
 // ── Implementation ──────────────────────────────────────────────────────
@@ -184,6 +214,7 @@ export class DatabaseStorage implements IStorage {
       subject,
       class: className,
       searchQuery,
+      folderId,
       page = 1,
       limit = 10,
     } = filters;
@@ -234,6 +265,9 @@ export class DatabaseStorage implements IStorage {
         )
       );
     }
+    if (folderId) {
+      conditions.push(eq(papers.folderId, folderId));
+    }
 
     const whereClause = and(...conditions);
 
@@ -266,6 +300,7 @@ export class DatabaseStorage implements IStorage {
         (sum, p) => sum + (p.totalQuestions || 0),
         0
       ),
+      hoursSaved: allUserPapers.length * 2,
       avgMarks:
         allUserPapers.length > 0
           ? Math.round(
@@ -276,6 +311,7 @@ export class DatabaseStorage implements IStorage {
       subjectBreakdown: this.groupBy(allUserPapers, "subject"),
       classBreakdown: this.groupBy(allUserPapers, "class"),
       weeklyCreation: this.getWeeklyStats(allUserPapers),
+      folderBreakdown: await this.getFolderBreakdown(userId, allUserPapers),
     };
 
     return {
@@ -400,23 +436,98 @@ export class DatabaseStorage implements IStorage {
     totalQuestions: number;
     totalCreditsUsed: number;
     totalSpent: number;
+    hoursSaved: number;
   }> {
     const userPapers = await this.getPapersByUserId(userId);
     const userPayments = await this.getPaymentsByUserId(userId);
 
+    const totalPapers = userPapers.length;
+    const totalQuestions = userPapers.reduce(
+      (sum, p) => sum + (p.totalQuestions || 0),
+      0
+    );
+
     return {
-      totalPapers: userPapers.length,
-      totalQuestions: userPapers.reduce(
-        (sum, p) => sum + (p.totalQuestions || 0),
-        0
-      ),
+      totalPapers,
+      totalQuestions,
       totalCreditsUsed: userPapers.filter((p) => !p.isWatermarked).length,
       totalSpent: userPayments
         .filter((p) => p.status === "completed")
         .reduce((sum, p) => sum + parseFloat(p.amount), 0),
+      hoursSaved: totalPapers * 2,
     };
   }
 
+  // ── Batch OCR ──────────────────────────────────────────────────
+
+  async createBatchOcrJob(job: InsertBatchOcrJob): Promise<BatchOcrJob> {
+    const [newJob] = await db.insert(batchOcrJobs).values(job).returning();
+    return newJob;
+  }
+
+  async updateBatchOcrJob(id: number, updates: Partial<BatchOcrJob>): Promise<BatchOcrJob> {
+    const [updated] = await db.update(batchOcrJobs).set(updates).where(eq(batchOcrJobs.id, id)).returning();
+    return updated;
+  }
+
+  async getBatchOcrJob(id: number): Promise<BatchOcrJob | undefined> {
+    const [job] = await db.select().from(batchOcrJobs).where(eq(batchOcrJobs.id, id));
+    return job;
+  }
+
+  async getBatchOcrFiles(jobId: number): Promise<BatchOcrFile[]> {
+    return db.select().from(batchOcrFiles).where(eq(batchOcrFiles.jobId, jobId));
+  }
+
+  async createBatchOcrFile(file: InsertBatchOcrFile): Promise<BatchOcrFile> {
+    const [newFile] = await db.insert(batchOcrFiles).values(file).returning();
+    return newFile;
+  }
+
+  async updateBatchOcrFile(id: number, updates: Partial<BatchOcrFile>): Promise<BatchOcrFile> {
+    const [updated] = await db.update(batchOcrFiles).set(updates).where(eq(batchOcrFiles.id, id)).returning();
+    return updated;
+  }
+
+  async getUserBatchJobs(userId: number): Promise<BatchOcrJob[]> {
+    return db.select().from(batchOcrJobs).where(eq(batchOcrJobs.userId, userId)).orderBy(desc(batchOcrJobs.createdAt));
+  }
+
+  // ── Folders ───────────────────────────────────────────────────
+
+  async createFolder(folder: InsertFolder): Promise<Folder> {
+    const [newFolder] = await db.insert(folders).values(folder).returning();
+    return newFolder;
+  }
+
+  async getFolder(id: number): Promise<Folder | undefined> {
+    const [folder] = await db.select().from(folders).where(eq(folders.id, id));
+    return folder;
+  }
+
+  async listFolders(userId: number): Promise<Folder[]> {
+    return await db.select().from(folders).where(eq(folders.userId, userId)).orderBy(desc(folders.createdAt));
+  }
+
+  async updateFolder(id: number, updates: UpdateFolder): Promise<Folder> {
+    const [updated] = await db.update(folders).set({ ...updates, updatedAt: new Date() }).where(eq(folders.id, id)).returning();
+    return updated;
+  }
+
+  async deleteFolder(id: number): Promise<void> {
+    // Also clear folderId from papers
+    await db.update(papers).set({ folderId: null }).where(eq(papers.folderId, id));
+    await db.delete(folders).where(eq(folders.id, id));
+  }
+
+  async movePaperToFolder(paperId: number, folderId: number | null): Promise<Paper> {
+    const [updated] = await db.update(papers).set({ folderId }).where(eq(papers.id, paperId)).returning();
+    return updated;
+  }
+
+  async getPapersInFolder(folderId: number): Promise<Paper[]> {
+    return await db.select().from(papers).where(eq(papers.folderId, folderId)).orderBy(desc(papers.createdAt));
+  }
   // ── Helper Methods ────────────────────────────────────────────
 
   private groupBy(
@@ -431,7 +542,33 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  private getWeeklyStats(items: any[]): Array<{ date: string; count: number }> {
+  private async getFolderBreakdown(userId: number, allPapers: Paper[]) {
+    const userFolders = await this.listFolders(userId);
+    const breakdown: Array<{ id: number | null; name: string; count: number; hoursSaved: number; }> = userFolders.map(f => {
+      const folderPapers = allPapers.filter(p => p.folderId === f.id);
+      return {
+        id: f.id,
+        name: f.name,
+        count: folderPapers.length,
+        hoursSaved: folderPapers.length * 2
+      };
+    });
+
+    // Add "Unorganized" category
+    const unorganized = allPapers.filter(p => !p.folderId);
+    if (unorganized.length > 0) {
+      breakdown.push({
+        id: null,
+        name: "Unorganized",
+        count: unorganized.length,
+        hoursSaved: unorganized.length * 2
+      });
+    }
+
+    return breakdown;
+  }
+
+  private getWeeklyStats(allPapers: Paper[]): Array<{ date: string; count: number }> {
     const stats: Record<string, number> = {};
     const today = new Date();
 
@@ -444,7 +581,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Count items per day
-    items.forEach((item) => {
+    allPapers.forEach((item) => {
       const createdDate = new Date(item.createdAt);
       const dateStr = createdDate.toISOString().split("T")[0];
       if (stats.hasOwnProperty(dateStr)) {

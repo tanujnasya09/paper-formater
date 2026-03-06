@@ -125,8 +125,8 @@ export default function AuthPage() {
 
                     <Tabs defaultValue="login" className="w-full">
                         <TabsList className="grid w-full grid-cols-2 mb-8 p-1.5 bg-muted/30 rounded-2xl border border-border/40 backdrop-blur-sm">
-                            <TabsTrigger value="login" className="rounded-xl py-3 font-black text-xs uppercase tracking-widest data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-lg transition-all">Portal Login</TabsTrigger>
-                            <TabsTrigger value="register" className="rounded-xl py-3 font-black text-xs uppercase tracking-widest data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-lg transition-all">Teacher Sign Up</TabsTrigger>
+                            <TabsTrigger value="login" className="rounded-xl py-3 font-black text-xs uppercase tracking-widest data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-lg transition-all">Login</TabsTrigger>
+                            <TabsTrigger value="register" className="rounded-xl py-3 font-black text-xs uppercase tracking-widest data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-lg transition-all"> Sign Up</TabsTrigger>
                         </TabsList>
 
                         <TabsContent value="login" className="space-y-6 animate-in">
@@ -139,7 +139,7 @@ export default function AuthPage() {
                                             <FormItem className="space-y-1.5">
                                                 <FormLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground/80">Username</FormLabel>
                                                 <FormControl>
-                                                    <Input placeholder="teacher_id" {...field} className="rounded-xl h-12 border-muted/60 focus:ring-primary/20 hover:border-primary/30 transition-all font-semibold" />
+                                                    <Input placeholder="Enter Your username" {...field} className="rounded-xl h-12 border-muted/60 focus:ring-primary/20 hover:border-primary/30 transition-all font-semibold" />
                                                 </FormControl>
                                                 <FormMessage className="text-[11px] font-black uppercase tracking-tight" />
                                             </FormItem>
@@ -157,6 +157,7 @@ export default function AuthPage() {
                                                 <FormControl>
                                                     <div className="relative group">
                                                         <Input
+                                                            placeholder="Enter Your password"
                                                             type={showLoginPassword ? "text" : "password"}
                                                             {...field}
                                                             className="rounded-xl h-12 border-muted/60 focus:ring-primary/20 pr-10 transition-all group-focus-within:border-primary/50 group-hover:border-primary/30"

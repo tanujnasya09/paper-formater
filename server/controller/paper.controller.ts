@@ -5,6 +5,7 @@ import {
     updatePaperSchema,
     dashboardFiltersSchema,
 } from "../shared/schema";
+import { RESTRICTIONS } from "../shared/plans";
 import { PaperService } from "../services/Paper.service";
 import { storage } from "../storage";
 
@@ -31,24 +32,19 @@ export async function generatePaper(
         const input = generatePdfRequestSchema.parse(req.body);
         const { subject, class: className, schoolName, examName, maxMarks } = input;
 
-        const hasCredits = user.credits > 0;
-        const isWatermarked = !hasCredits;
+        // Restrictions removed for testing
+        const isWatermarked = false; // Disable watermark for testing all features
 
-        // Generate PDF
-        const { pdfUrl } = await paperService.generatePdf(input, isWatermarked);
-
-        // Deduct credit
-        let remainingCredits = user.credits;
-        if (hasCredits) {
-            remainingCredits -= 1;
-            await storage.updateUserCredits(user.id, remainingCredits);
-        }
-
-        // Calculate stats
         const totalQuestions = input.sections.reduce(
             (sum, sec) => sum + sec.questions.length,
             0
         );
+
+        // Generate PDF
+        const { pdfUrl } = await paperService.generatePdf(input as any, isWatermarked);
+
+        // Credit deduction disabled for testing
+        const remainingCredits = user.credits;
 
         // Save paper
         const paper = await storage.createPaper({
@@ -125,8 +121,8 @@ export async function getDashboard(
         // Get dashboard data
         const result = await storage.getDashboard(user.id, convertedFilters);
         res.json(result);
-    } catch (error) {
-        console.error("[PaperController] Dashboard error:", error);
+    } catch (error: any) {
+        console.error("[PaperController] Dashboard error:", String(error));
         res.status(500).json({ message: "Failed to fetch dashboard" });
     }
 }
@@ -168,8 +164,8 @@ export async function getPaper(
         }
 
         res.json(paper);
-    } catch (error) {
-        console.error("[PaperController] Get paper error:", error);
+    } catch (error: any) {
+        console.error("[PaperController] Get paper error:", String(error));
         res.status(500).json({ message: "Failed to fetch paper" });
     }
 }
@@ -226,8 +222,8 @@ export async function updatePaper(
         // Update paper
         const updated = await storage.updatePaper(paperId, updates);
         res.json(updated);
-    } catch (error) {
-        console.error("[PaperController] Update paper error:", error);
+    } catch (error: any) {
+        console.error("[PaperController] Update paper error:", String(error));
         res.status(500).json({ message: "Failed to update paper" });
     }
 }
@@ -281,8 +277,8 @@ export async function deletePaper(
         await storage.deletePaper(paperId);
 
         res.json({ success: true });
-    } catch (error) {
-        console.error("[PaperController] Delete paper error:", error);
+    } catch (error: any) {
+        console.error("[PaperController] Delete paper error:", String(error));
         res.status(500).json({ message: "Failed to delete paper" });
     }
 }
@@ -306,8 +302,8 @@ export async function listPapers(
 
         const papers = await storage.listPapers(user.id);
         res.json(papers);
-    } catch (error) {
-        console.error("[PaperController] List papers error:", error);
+    } catch (error: any) {
+        console.error("[PaperController] List papers error:", String(error));
         res.status(500).json({ message: "Failed to fetch papers" });
     }
 }
@@ -339,8 +335,8 @@ export async function trackView(
 
         await storage.trackPaperView(user.id, paperId);
         res.json({ success: true });
-    } catch (error) {
-        console.error("[PaperController] Track view error:", error);
+    } catch (error: any) {
+        console.error("[PaperController] Track view error:", String(error));
         res.status(500).json({ message: "Failed to track view" });
     }
 }

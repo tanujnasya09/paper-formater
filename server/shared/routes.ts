@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertUserSchema, users, generatePdfRequestSchema, generatePdfResponseSchema, ocrResponseSchema, papers } from './schema';
+import { insertUserSchema, users, generatePdfRequestSchema, generatePdfResponseSchema, ocrResponseSchema, papers, payments } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -58,12 +58,36 @@ export const api = {
     process: {
       method: 'POST' as const,
       path: '/api/ocr/process' as const,
-      // Input is multipart/form-data, so we don't strictly validate body schema here in the same way,
-      // but we expect an image file.
       responses: {
         200: ocrResponseSchema,
         400: errorSchemas.validation,
         500: errorSchemas.internal,
+      }
+    },
+    batchProcess: {
+      method: 'POST' as const,
+      path: '/api/ocr/batch' as const,
+      responses: {
+        200: z.object({ jobId: z.number(), message: z.string(), totalFiles: z.number() }),
+        400: errorSchemas.validation,
+        403: z.object({ message: z.string(), isLocked: z.boolean() }),
+        500: errorSchemas.internal,
+      }
+    },
+    getBatchStatus: {
+      method: 'GET' as const,
+      path: '/api/ocr/batch/:id' as const,
+      responses: {
+        200: z.any(),
+        404: errorSchemas.notFound,
+      }
+    },
+    activeJob: {
+      method: 'GET' as const,
+      path: '/api/ocr/batch-active' as const,
+      responses: {
+        200: z.any(), // Returning job or null
+        401: errorSchemas.unauthorized,
       }
     }
   },
@@ -105,6 +129,14 @@ export const api = {
     }
   },
   payments: {
+    list: {
+      method: "GET" as const,
+      path: "/api/payments" as const,
+      responses: {
+        200: z.array(z.custom<typeof payments.$inferSelect>()),
+        401: errorSchemas.unauthorized,
+      },
+    },
     createOrder: {
       method: 'POST' as const,
       path: '/api/payments/create-order' as const,
@@ -125,12 +157,85 @@ export const api = {
       method: 'POST' as const,
       path: '/api/payments/verify' as const,
       input: z.object({
-        orderId: z.string(),
-        paymentId: z.string(),
-        signature: z.string(),
+        razorpay_order_id: z.string(),
+        razorpay_payment_id: z.string(),
+        razorpay_signature: z.string(),
       }),
       responses: {
         200: z.object({ success: z.boolean(), newCredits: z.number() }),
+        400: errorSchemas.validation,
+      }
+    }
+  },
+  folders: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/folders' as const,
+      responses: {
+        200: z.array(z.any()), // Folder type
+        401: errorSchemas.unauthorized,
+      }
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/folders' as const,
+      input: z.object({
+        name: z.string(),
+        subject: z.string().optional(),
+        class: z.string().optional(),
+      }),
+      responses: {
+        201: z.any(),
+        400: errorSchemas.validation,
+      }
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/folders/:id' as const,
+      responses: {
+        200: z.any(),
+        404: errorSchemas.notFound,
+      }
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/folders/:id' as const,
+      responses: {
+        200: z.object({ success: z.boolean() }),
+        404: errorSchemas.notFound,
+      }
+    },
+    movePapers: {
+      method: 'POST' as const,
+      path: '/api/folders/:id/move-papers' as const,
+      input: z.object({
+        paperIds: z.array(z.number()),
+      }),
+      responses: {
+        200: z.object({ success: z.boolean() }),
+        404: errorSchemas.notFound,
+      }
+    },
+    download: {
+      method: 'GET' as const,
+      path: '/api/folders/:id/download' as const,
+      responses: {
+        200: z.any(), // File stream
+        404: errorSchemas.notFound,
+      }
+    }
+  },
+  ai: {
+    refine: {
+      method: "POST" as const,
+      path: "/api/ai/refine" as const,
+      input: z.object({
+        text: z.string(),
+        difficulty: z.enum(["easy", "medium", "hard"]),
+        tone: z.enum(["academic", "conversational", "concise"]),
+      }),
+      responses: {
+        200: z.object({ refinedText: z.string(), remainingCredits: z.number() }),
         400: errorSchemas.validation,
       }
     }

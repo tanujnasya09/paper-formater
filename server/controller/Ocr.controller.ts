@@ -1,5 +1,7 @@
 import type { Request, Response } from "express";
 import { OcrService, OcrValidationError, type SupportedLanguage } from "../services/Ocr.service.js";
+import { storage } from "../storage";
+import { RESTRICTIONS } from "../shared/plans";
 
 const ocrService = new OcrService();
 
@@ -8,7 +10,16 @@ const SUPPORTED_LANGUAGES: SupportedLanguage[] = [
     "mr-IN", "gu-IN", "kn-IN", "ml-IN", "od-IN", "pa-IN",
 ];
 
-export async function processOcr(req: Request, res: Response): Promise<void> {
+export async function processOcr(req: Request & { user?: any }, res: Response): Promise<void> {
+    const user = req.user;
+    if (!user) {
+        res.status(401).json({ message: "Unauthorized" });
+        return;
+    }
+
+    // Restrictions removed for testing
+
+
     if (!req.file) {
         res.status(400).json({ message: "Please upload an image." });
         return;
@@ -21,7 +32,13 @@ export async function processOcr(req: Request, res: Response): Promise<void> {
 
     try {
         const result = await ocrService.extractText(req.file.buffer, language);
-        res.json(result);
+
+        const remainingCredits = user.credits;
+
+        res.json({
+            ...result,
+            remainingCredits
+        });
     } catch (error) {
         if (error instanceof OcrValidationError) {
             res.status(400).json({ message: error.message });

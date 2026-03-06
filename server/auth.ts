@@ -47,7 +47,7 @@ export function setupAuth(app: Express) {
                 email: email || null,
                 firstName: firstName || null,
                 lastName: lastName || null,
-                credits: 1,
+                credits: 3,
                 isPremium: false,
             });
 

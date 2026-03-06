@@ -23,6 +23,8 @@ import { api } from "./shared/routes";
 
 // Controllers
 import { processOcr } from "./controller/Ocr.controller.js";
+import { startBatchOcr, getBatchStatus, getActiveJob } from "./controller/BatchOcr.controller";
+import { refineQuestion } from "./controller/Ai.controller";
 import {
   generatePaper,
   getDashboard,
@@ -34,6 +36,19 @@ import {
   trackDownload,
   getUserStats,
 } from "./controller/paper.controller";
+import {
+  listPayments,
+  createOrder,
+  verifyPayment,
+} from "./controller/payments.controller";
+import {
+  listFolders,
+  createFolder,
+  updateFolder,
+  deleteFolder,
+  movePapers,
+  downloadFolder,
+} from "./controller/Folders.controller";
 
 // ─── Multer setup ──────────────────────────────────────────────────────────
 // 5 MB file-size limit; buffer is passed directly to the OCR service.
@@ -66,6 +81,36 @@ export async function registerRoutes(
     processOcr
   );
 
+  app.post(
+    api.ocr.batchProcess.path,
+    isAuthenticated,
+    upload.array("images", 20),
+    startBatchOcr
+  );
+
+  app.get(
+    api.ocr.getBatchStatus.path,
+    isAuthenticated,
+    getBatchStatus
+  );
+
+  app.get(
+    api.ocr.activeJob.path,
+    isAuthenticated,
+    getActiveJob
+  );
+
+  // ── Folders ────────────────────────────────────────────────────────────
+  app.get(api.folders.list.path, isAuthenticated, listFolders);
+  app.post(api.folders.create.path, isAuthenticated, createFolder);
+  app.patch(api.folders.update.path, isAuthenticated, updateFolder);
+  app.delete(api.folders.delete.path, isAuthenticated, deleteFolder);
+  app.post(api.folders.movePapers.path, isAuthenticated, movePapers);
+  app.get(api.folders.download.path, isAuthenticated, downloadFolder);
+
+  // ── AI ────────────────────────────────────────────────────────────────
+  app.post(api.ai.refine.path, isAuthenticated, refineQuestion);
+
   // ── Papers ─────────────────────────────────────────────────────────────
 
   // Generate PDF
@@ -94,6 +139,11 @@ export async function registerRoutes(
 
   // Track paper download (analytics)
   app.post("/api/papers/:id/download", isAuthenticated, trackDownload);
+
+  // ── Payments ────────────────────────────────────────────────────────
+  app.get(api.payments.list.path, isAuthenticated, listPayments);
+  app.post(api.payments.createOrder.path, isAuthenticated, createOrder);
+  app.post(api.payments.verify.path, isAuthenticated, verifyPayment);
 
   return httpServer;
 }

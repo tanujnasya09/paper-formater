@@ -32,6 +32,17 @@ export const papers = pgTable("papers", {
   duration: text("duration"), // e.g., "2h 30m"
   description: text("description"),
   tags: text("tags"), // Comma-separated tags
+  folderId: integer("folder_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const folders = pgTable("folders", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  name: text("name").notNull(),
+  subject: text("subject"),
+  class: text("class"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -45,6 +56,30 @@ export const paperAnalytics = pgTable("paper_analytics", {
   class: text("class").notNull(),
   viewCount: integer("view_count").default(0),
   downloadCount: integer("download_count").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Batch OCR Tracking
+export const batchOcrJobs = pgTable("batch_ocr_jobs", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  status: text("status").default("processing").notNull(), // processing, completed, failed
+  totalFiles: integer("total_files").notNull(),
+  processedFiles: integer("processed_files").default(0).notNull(),
+  failedFiles: integer("failed_files").default(0).notNull(),
+  structuredData: jsonb("structured_data"), // AI-structured paper data
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const batchOcrFiles = pgTable("batch_ocr_files", {
+  id: serial("id").primaryKey(),
+  jobId: integer("job_id").notNull(),
+  fileName: text("file_name").notNull(),
+  status: text("status").default("processing").notNull(), // processing, completed, failed
+  extractedText: text("extracted_text"),
+  paperId: integer("paper_id"), // Reference to generated paper
+  error: text("error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -89,6 +124,29 @@ export const insertPaymentSchema = createInsertSchema(payments).omit({
   updatedAt: true
 });
 
+export const insertBatchOcrJobSchema = createInsertSchema(batchOcrJobs).omit({
+  id: true,
+  createdAt: true
+});
+
+export const insertBatchOcrFileSchema = createInsertSchema(batchOcrFiles).omit({
+  id: true,
+  createdAt: true
+});
+
+export const insertFolderSchema = createInsertSchema(folders).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true
+});
+
+export const updateFolderSchema = createInsertSchema(folders).omit({
+  id: true,
+  userId: true,
+  createdAt: true,
+  updatedAt: true
+}).partial();
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -98,6 +156,13 @@ export type UpdatePaper = z.infer<typeof updatePaperSchema>;
 export type PaperAnalytic = typeof paperAnalytics.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+export type BatchOcrJob = typeof batchOcrJobs.$inferSelect;
+export type BatchOcrFile = typeof batchOcrFiles.$inferSelect;
+export type InsertBatchOcrJob = z.infer<typeof insertBatchOcrJobSchema>;
+export type InsertBatchOcrFile = z.infer<typeof insertBatchOcrFileSchema>;
+export type Folder = typeof folders.$inferSelect;
+export type InsertFolder = z.infer<typeof insertFolderSchema>;
+export type UpdateFolder = z.infer<typeof updateFolderSchema>;
 
 // ── Shared API Schemas ──────────────────────────────────────────────────
 
@@ -114,7 +179,7 @@ export const questionSchema = z.object({
   id: z.string(),
   text: z.string(),
   marks: z.number().optional(),
-  type: z.enum(['section_header', 'question', 'sub_question']).default('question'),
+  type: z.enum(['section_header', 'question', 'sub_question', 'mcq', 'vsa', 'sa', 'la', 'case_study']).default('question'),
 });
 export type QuestionItem = z.infer<typeof questionSchema>;
 
@@ -149,6 +214,7 @@ export const dashboardFiltersSchema = z.object({
   subject: z.string().optional(),
   class: z.string().optional(),
   searchQuery: z.string().optional(),
+  folderId: z.coerce.number().int().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
 });
@@ -165,12 +231,19 @@ export const dashboardResponseSchema = z.object({
     totalPapers: z.number(),
     totalQuestions: z.number(),
     avgMarks: z.number().nullable(),
+    hoursSaved: z.number(),
     subjectBreakdown: z.record(z.number()),
     classBreakdown: z.record(z.number()),
     weeklyCreation: z.array(z.object({
       date: z.string(),
       count: z.number(),
     })),
+    folderBreakdown: z.array(z.object({
+      id: z.number().nullable(),
+      name: z.string(),
+      count: z.number(),
+      hoursSaved: z.number(),
+    })).optional(),
   })
 });
 export type DashboardResponse = z.infer<typeof dashboardResponseSchema>;

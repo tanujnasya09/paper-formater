@@ -10,6 +10,7 @@ export interface DashboardFilters {
     subject?: string;
     class?: string;
     searchQuery?: string;
+    folderId?: number;
     page?: number;
     limit?: number;
 }
@@ -18,9 +19,11 @@ export interface DashboardStats {
     totalPapers: number;
     totalQuestions: number;
     avgMarks: number | null;
+    hoursSaved: number;
     subjectBreakdown: Record<string, number>;
     classBreakdown: Record<string, number>;
     weeklyCreation: Array<{ date: string; count: number }>;
+    folderBreakdown?: Array<{ id: number | null; name: string; count: number; hoursSaved: number; }>;
 }
 
 export interface DashboardData {
@@ -77,6 +80,9 @@ export function useDashboard(filters: DashboardFilters = {}) {
             }
             if (localFilters.searchQuery) {
                 params.append('searchQuery', localFilters.searchQuery);
+            }
+            if (localFilters.folderId) {
+                params.append('folderId', localFilters.folderId.toString());
             }
 
             console.log('Dashboard request:', `/api/papers/dashboard?${params.toString()}`);
@@ -226,5 +232,121 @@ export function useTrackPaperDownload() {
         onError: () => {
             // Silently fail for analytics
         },
+    });
+}
+
+// ── Folders ────────────────────────────────────────────────────────────
+
+export function useFolders() {
+    return useQuery({
+        queryKey: ["folders"],
+        queryFn: async () => {
+            const res = await fetch("/api/folders");
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.message || "Failed to fetch folders");
+            }
+            return res.json();
+        }
+    });
+}
+
+export function useCreateFolder() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (data: { name: string; subject?: string; class?: string }) => {
+            const res = await fetch("/api/folders", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.message || "Failed to create folder");
+            }
+            return res.json();
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["folders"] });
+        }
+    });
+}
+
+export function useMovePapers() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ folderId, paperIds }: { folderId: number | null; paperIds: number[] }) => {
+            const id = folderId === null ? "null" : folderId;
+            const res = await fetch(`/api/folders/${id}/move-papers`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paperIds })
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.message || "Failed to move papers");
+            }
+            return res.json();
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            queryClient.invalidateQueries({ queryKey: ["papers"] });
+        }
+    });
+}
+
+export function useDeleteFolder() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (folderId: number) => {
+            const res = await fetch(`/api/folders/${folderId}`, {
+                method: "DELETE"
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.message || "Failed to delete folder");
+            }
+            return res.json();
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["folders"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+        }
+    });
+}
+
+// ── AI ────────────────────────────────────────────────────────────────
+
+export function useRefineQuestion() {
+    const { toast } = useToast();
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (data: { text: string; difficulty: string; tone: string }) => {
+            const res = await fetch("/api/ai/refine", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.message || "AI Refinement failed");
+            }
+            return res.json() as Promise<{ refinedText: string; remainingCredits: number }>;
+        },
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: ["/api/user"] }); // Update credits
+            toast({
+                title: "Question Refined!",
+                description: "AI has enhanced your question. Check it out!",
+            });
+        },
+        onError: (error: any) => {
+            toast({
+                title: "AI Error",
+                description: error.message || "Failed to refine question",
+                variant: "destructive",
+            });
+        }
     });
 }

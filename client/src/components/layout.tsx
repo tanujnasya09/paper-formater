@@ -83,8 +83,8 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
           <nav className="hidden lg:flex items-center gap-2 bg-muted/10 p-1.5 rounded-[2rem] border border-border/40 backdrop-blur-sm">
             {!user && (
               <>
-                <NavLink href="/#features">Features</NavLink>
-                <NavLink href="/#how-it-works">Process</NavLink>
+                <NavLink href="/features" active={location === "/features"}>Features</NavLink>
+                <NavLink href="/how-it-works" active={location === "/how-it-works"}>Process</NavLink>
               </>
             )}
             {user ? (
@@ -105,7 +105,7 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
               <>
                 <NavLink href="/pricing" active={location === "/pricing"} icon={CreditCard}>Pricing</NavLink>
                 <Button size="lg" className="ml-4 rounded-2xl shadow-2xl shadow-primary/30 font-black h-12 px-8" onClick={() => setLocation("/auth")}>
-                  Teacher Access
+                  Sign up
                 </Button>
               </>
             )}
@@ -163,8 +163,8 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
                 </>
               ) : (
                 <>
-                  <NavLink href="/#features" onClick={() => setIsMobileMenuOpen(false)}>Features</NavLink>
-                  <NavLink href="/#how-it-works" onClick={() => setIsMobileMenuOpen(false)}>Process</NavLink>
+                  <NavLink href="/features" active={location === "/features"} onClick={() => setIsMobileMenuOpen(false)}>Features</NavLink>
+                  <NavLink href="/how-it-works" active={location === "/how-it-works"} onClick={() => setIsMobileMenuOpen(false)}>Process</NavLink>
                   <NavLink href="/pricing" active={location === "/pricing"} icon={CreditCard} onClick={() => setIsMobileMenuOpen(false)}>Pricing</NavLink>
                   <Button className="w-full h-12 rounded-2xl shadow-lg shadow-primary/25 text-lg font-bold" onClick={() => { setLocation("/auth"); setIsMobileMenuOpen(false); }}>
                     Teacher Login
