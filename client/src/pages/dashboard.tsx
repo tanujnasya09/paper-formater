@@ -67,17 +67,17 @@ export default function Dashboard() {
                 {/* Welcome Header */}
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                     <div className="space-y-1">
-                        <h1 className="text-4xl font-black font-display tracking-tight text-slate-900 leading-none">
-                            Welcome, <span className="text-primary">{user.firstName || "Teacher"}</span>
+                        <h1 className="text-3xl font-bold tracking-tight text-slate-900 leading-tight">
+                            Welcome back, <span className="text-primary">{user.firstName || "Teacher"}</span>
                         </h1>
-                        <p className="text-slate-500 font-medium text-lg">
+                        <p className="text-slate-500 font-normal text-sm">
                             Here's what's happening with your papers today.
                         </p>
                     </div>
                     <div className="flex items-center gap-4">
                         <Link href="/create">
-                            <Button size="lg" className="rounded-2xl shadow-xl shadow-primary/25 font-bold h-14 px-8 gap-3 border-b-4 border-primary-foreground/20 active:border-b-0 transition-all">
-                                <Plus className="w-5 h-5 text-white" />
+                            <Button size="lg" className="rounded-lg shadow-sm font-semibold h-11 px-6 gap-2 transition-all">
+                                <Plus className="w-4 h-4 text-white" />
                                 <span>Create New Paper</span>
                             </Button>
                         </Link>
@@ -87,22 +87,22 @@ export default function Dashboard() {
                 {/* Zero Credit Banner */}
                 {user.credits === 0 && (
                     <motion.div
-                        initial={{ opacity: 0, scale: 0.95 }}
+                        initial={{ opacity: 0, scale: 0.98 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        className="p-6 rounded-[2rem] bg-gradient-to-r from-orange-500 to-red-600 text-white shadow-2xl shadow-orange-500/20 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden group"
+                        className="p-6 rounded-xl bg-gradient-to-r from-orange-500 to-red-600 text-white shadow-md flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden group"
                     >
                         <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl group-hover:bg-white/20 transition-all duration-700" />
-                        <div className="flex items-center gap-5 relative z-10">
-                            <div className="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center">
-                                <Zap className="w-7 h-7 fill-white animate-pulse" />
+                        <div className="flex items-center gap-4 relative z-10">
+                            <div className="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                                <Zap className="w-6 h-6 fill-white animate-pulse" />
                             </div>
                             <div>
-                                <h3 className="text-xl font-black font-display tracking-tight">Your Paper Balance is Empty</h3>
-                                <p className="text-white/80 font-bold text-sm">You've reclaimed {stats.hoursSaved || 0} hours so far! Don't let the momentum stop.</p>
+                                <h3 className="text-lg font-bold tracking-tight">Your Paper Balance is Empty</h3>
+                                <p className="text-white/90 font-medium text-sm">You've reclaimed {stats.hoursSaved || 0} hours so far! Don't let the momentum stop.</p>
                             </div>
                         </div>
                         <Link href="/billing">
-                            <Button className="bg-white text-orange-600 hover:bg-orange-50 font-black px-8 h-14 rounded-2xl shadow-xl uppercase tracking-widest text-xs relative z-10">
+                            <Button className="bg-white text-orange-600 hover:bg-orange-50 font-semibold px-6 h-10 rounded-lg shadow-sm text-sm relative z-10">
                                 Get More Papers <ArrowRight className="ml-2 w-4 h-4" />
                             </Button>
                         </Link>
@@ -113,31 +113,31 @@ export default function Dashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     <StatsCard
                         label="Hours Saved"
-                        value={`${stats.hoursSaved || 0}h`}
-                        icon={<Zap className="w-6 h-6 fill-primary" />}
+                        value={`${(stats.hoursSaved || 0)}h`}
+                        icon={<Zap className="w-5 h-5" />}
                         trend="Time Reclaimed"
                         color="blue"
                     />
                     <StatsCard
                         label="AI Questions Scanned"
                         value={stats.totalQuestions || 0}
-                        icon={<Sparkles className="w-6 h-6" />}
-                        trend="99.8% Accuracy"
+                        icon={<Sparkles className="w-5 h-5" />}
+                        trend="Neural Engine"
                         color="emerald"
                     />
                     <StatsCard
-                        label="Work-Ready Papers"
+                        label="Generated Papers"
                         value={stats.totalPapers || 0}
-                        icon={<BookOpen className="w-6 h-6" />}
-                        trend="Professional PDFs"
+                        icon={<BookOpen className="w-5 h-5" />}
+                        trend="Production Ready"
                         color="orange"
                     />
                     <Link href="/billing" className="block">
                         <StatsCard
                             label="Papers Remaining"
                             value={user.credits || 0}
-                            icon={<FileText className="w-6 h-6" />}
-                            trend="Top up anytime"
+                            icon={<FileText className="w-5 h-5" />}
+                            trend="Refill Account"
                             color="purple"
                             clickable
                         />
@@ -146,13 +146,13 @@ export default function Dashboard() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                     {/* Main Chart */}
-                    <Card className="lg:col-span-2 p-8 border-slate-200/60 bg-white rounded-[2.5rem] shadow-sm flex flex-col">
-                        <div className="flex items-center justify-between mb-8">
+                    <Card className="lg:col-span-2 p-6 border-slate-200 bg-white rounded-xl shadow-sm flex flex-col">
+                        <div className="flex items-center justify-between mb-6">
                             <div>
-                                <h3 className="text-xl font-black font-display text-slate-900">Creation Activity</h3>
+                                <h3 className="text-lg font-bold text-slate-900 tracking-tight">Creation Activity</h3>
                                 <p className="text-sm text-slate-500 font-medium">Weekly breakdown of generated papers</p>
                             </div>
-                            <Button variant="ghost" className="rounded-xl font-bold text-primary hover:bg-primary/5">
+                            <Button variant="ghost" className="rounded-lg font-medium text-slate-600 hover:bg-slate-50 text-sm h-9 px-4">
                                 View Report <ArrowRight className="ml-2 w-4 h-4" />
                             </Button>
                         </div>
@@ -197,9 +197,9 @@ export default function Dashboard() {
                     </Card>
 
                     {/* Secondary Stats */}
-                    <div className="flex flex-col gap-8">
-                        <Card className="p-8 border-slate-200/60 bg-white rounded-[2.5rem] shadow-sm flex-1">
-                            <h3 className="text-xl font-black font-display text-slate-900 mb-6">Subject Reach</h3>
+                    <div className="flex flex-col gap-6">
+                        <Card className="p-6 border-slate-200 bg-white rounded-xl shadow-sm flex-1">
+                            <h3 className="text-lg font-bold text-slate-900 tracking-tight mb-4">Subject Reach</h3>
                             <div className="h-[250px]">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <PieChart>
@@ -221,11 +221,11 @@ export default function Dashboard() {
                         </Card>
 
                         {/* Folder Impact Stats */}
-                        <Card className="p-8 border-slate-200/60 bg-white rounded-[2.5rem] shadow-sm flex-1">
-                            <div className="flex items-center justify-between mb-6">
-                                <h3 className="text-xl font-black font-display text-slate-900">Folder Impact</h3>
+                        <Card className="p-6 border-slate-200 bg-white rounded-xl shadow-sm flex-1">
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-lg font-bold text-slate-900 tracking-tight">Folder Impact</h3>
                                 <Link href="/papers">
-                                    <Button variant="ghost" size="sm" className="rounded-xl text-[10px] font-black text-primary uppercase">Manage</Button>
+                                    <Button variant="ghost" size="sm" className="rounded-md text-xs font-semibold text-slate-600 hover:bg-slate-50">Manage</Button>
                                 </Link>
                             </div>
                             <div className="space-y-4">
@@ -233,26 +233,26 @@ export default function Dashboard() {
                                     stats.folderBreakdown.slice(0, 5).map((folder) => (
                                         <div key={folder.id || folder.name} className="flex items-center justify-between group">
                                             <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 rounded-2xl bg-slate-50 flex items-center justify-center text-slate-400 group-hover:bg-primary/10 group-hover:text-primary transition-all duration-300">
-                                                    <Folder className="w-5 h-5" />
+                                                <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-500 group-hover:bg-slate-100 transition-all">
+                                                    <Folder className="w-4 h-4" />
                                                 </div>
                                                 <div>
-                                                    <p className="text-sm font-bold text-slate-900 line-clamp-1">{folder.name}</p>
-                                                    <p className="text-[10px] text-slate-400 font-black uppercase tracking-[0.1em]">{folder.count} Papers</p>
+                                                    <p className="text-sm font-semibold text-slate-800 line-clamp-1">{folder.name}</p>
+                                                    <p className="text-xs text-slate-500 font-medium">{folder.count} Papers</p>
                                                 </div>
                                             </div>
                                             <div className="text-right">
-                                                <p className="text-sm font-black text-slate-900">{folder.hoursSaved}h</p>
-                                                <p className="text-[9px] text-primary font-black uppercase tracking-widest bg-primary/5 px-1.5 py-0.5 rounded-md">Saved</p>
+                                                <p className="text-sm font-bold text-slate-800">{folder.hoursSaved}h</p>
+                                                <p className="text-[10px] text-slate-500 font-medium bg-slate-50 border border-slate-100 px-1.5 py-0.5 rounded">Saved</p>
                                             </div>
                                         </div>
                                     ))
                                 ) : (
                                     <div className="flex flex-col items-center justify-center py-8 text-center">
-                                        <div className="w-12 h-12 rounded-2xl bg-slate-50 flex items-center justify-center text-slate-200 mb-3">
-                                            <Folder className="w-6 h-6" />
+                                        <div className="w-10 h-10 rounded-lg border border-slate-100 bg-slate-50 flex items-center justify-center text-slate-300 mb-2">
+                                            <Folder className="w-5 h-5" />
                                         </div>
-                                        <p className="text-xs font-bold text-slate-400">Organize papers into folders to track class-wise impact.</p>
+                                        <p className="text-xs font-medium text-slate-500">Organize papers into folders to track class-wise impact.</p>
                                     </div>
                                 )}
                             </div>
@@ -263,15 +263,15 @@ export default function Dashboard() {
                 {/* Recent Papers */}
                 <div className="space-y-6">
                     <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-                                <Sparkles className="w-5 h-5" />
+                        <div className="flex items-center gap-2">
+                            <div className="w-8 h-8 rounded-lg border border-slate-200 bg-white shadow-sm flex items-center justify-center text-slate-500">
+                                <Sparkles className="w-4 h-4" />
                             </div>
-                            <h2 className="text-2xl font-black font-display text-slate-900">Recent Activity</h2>
+                            <h2 className="text-xl font-bold tracking-tight text-slate-900">Recent Activity</h2>
                         </div>
                         <Link href="/papers">
-                            <Button variant="ghost" className="font-bold text-primary hover:bg-primary/5 rounded-xl">
-                                Full History <ChevronRight className="ml-1 w-4 h-4" />
+                            <Button variant="ghost" className="font-semibold text-slate-500 hover:bg-slate-50 rounded-lg h-9 px-4 text-xs uppercase tracking-wider">
+                                View All <ChevronRight className="ml-1 w-3.5 h-3.5" />
                             </Button>
                         </Link>
                     </div>
@@ -279,18 +279,18 @@ export default function Dashboard() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {isLoading ? (
                             [1, 2, 3].map(i => (
-                                <div key={i} className="h-64 rounded-[2rem] bg-slate-100 animate-pulse" />
+                                <div key={i} className="h-52 rounded-xl bg-slate-50 animate-pulse border border-slate-100" />
                             ))
                         ) : papers.length === 0 ? (
-                            <div className="col-span-full py-20 bg-slate-50 border-2 border-dashed border-slate-200 rounded-[2.5rem] flex flex-col items-center justify-center">
-                                <p className="text-slate-500 font-bold text-lg">No papers generated yet.</p>
-                                <Link href="/create" className="mt-4 text-primary font-black hover:underline underline-offset-4">Build your first exam now →</Link>
+                            <div className="col-span-full py-16 bg-slate-50/50 border border-dashed border-slate-200 rounded-xl flex flex-col items-center justify-center">
+                                <p className="text-slate-500 font-medium text-sm">No papers generated yet.</p>
+                                <Link href="/create" className="mt-2 text-primary font-bold text-sm hover:underline underline-offset-4">Build your first exam now →</Link>
                             </div>
                         ) : (
                             papers.slice(0, 3).map((paper: any, idx: number) => (
                                 <motion.div
                                     key={paper.id}
-                                    initial={{ opacity: 0, y: 20 }}
+                                    initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     transition={{ delay: idx * 0.1 }}
                                 >
@@ -314,26 +314,26 @@ function StatsCard({ label, value, icon, trend, color, clickable }: any) {
     };
 
     return (
-        <motion.div whileHover={{ y: -5 }} transition={{ duration: 0.3 }}>
+        <motion.div whileHover={{ y: -3 }} transition={{ duration: 0.2 }}>
             <Card className={cn(
-                "p-8 border-slate-200/60 bg-white rounded-[2.5rem] shadow-sm hover:shadow-xl transition-all duration-500 group relative overflow-hidden",
-                clickable && "cursor-pointer hover:border-primary/30"
+                "p-6 border-slate-200 bg-white rounded-xl shadow-sm hover:shadow-md transition-all duration-300 group relative overflow-hidden",
+                clickable && "cursor-pointer hover:border-slate-300"
             )}>
                 {clickable && (
-                    <div className="absolute top-4 right-4 text-slate-300 group-hover:text-primary transition-colors">
-                        <Sparkles className="w-5 h-5 fill-current" />
+                    <div className="absolute top-4 right-4 text-slate-300 group-hover:text-slate-400 transition-colors">
+                        <Sparkles className="w-4 h-4 fill-current" />
                     </div>
                 )}
-                <div className="flex items-start justify-between mb-6">
-                    <div className={cn("p-4 rounded-2xl group-hover:scale-110 transition-transform duration-500", colorClasses[color])}>
+                <div className="flex items-start justify-between mb-4">
+                    <div className={cn("p-3 rounded-lg border border-slate-100", colorClasses[color])}>
                         {icon}
                     </div>
                 </div>
                 <div>
-                    <p className="text-sm font-bold text-slate-500 uppercase tracking-widest mb-1">{label}</p>
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">{label}</p>
                     <div className="flex items-end gap-3">
-                        <h4 className="text-4xl font-black font-display text-slate-900 leading-none">{value}</h4>
-                        <span className="text-[10px] font-black text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-lg mb-1 whitespace-nowrap">{trend}</span>
+                        <h4 className="text-3xl font-bold tracking-tight text-slate-900 leading-none">{value}</h4>
+                        <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded mb-1 whitespace-nowrap">{trend}</span>
                     </div>
                 </div>
             </Card>
@@ -343,38 +343,38 @@ function StatsCard({ label, value, icon, trend, color, clickable }: any) {
 
 function RecentPaperCard({ paper }: { paper: any }) {
     return (
-        <Card className="p-7 border-slate-200/60 bg-white rounded-[2rem] hover:shadow-2xl hover:shadow-primary/5 transition-all duration-500 border-b-4 border-b-transparent hover:border-b-primary/40 flex flex-col h-full cursor-pointer group">
-            <div className="flex justify-between items-start mb-6">
-                <div className="w-14 h-14 rounded-2xl bg-slate-50 flex items-center justify-center text-slate-400 group-hover:bg-primary/10 group-hover:text-primary transition-all duration-500">
-                    <FileText className="w-7 h-7" />
+        <Card className="p-6 border-slate-200 bg-white rounded-xl hover:shadow-md transition-all duration-300 border-b-2 border-b-transparent hover:border-b-slate-300 flex flex-col h-full cursor-pointer group">
+            <div className="flex justify-between items-start mb-4">
+                <div className="w-12 h-12 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-500 group-hover:bg-slate-100 transition-all duration-300">
+                    <FileText className="w-6 h-6" />
                 </div>
-                <Button variant="ghost" size="icon" className="rounded-xl h-10 w-10 hover:bg-slate-50" onClick={() => window.open(paper.pdfUrl, "_blank")}>
-                    <Download className="w-5 h-5 text-slate-400" />
+                <Button variant="ghost" size="icon" className="rounded-lg h-8 w-8 hover:bg-slate-50" onClick={() => window.open(paper.pdfUrl, "_blank")}>
+                    <Download className="w-4 h-4 text-slate-500" />
                 </Button>
             </div>
 
             <div className="space-y-2 flex-1">
                 <div className="flex gap-2">
-                    <span className="px-2.5 py-1 rounded-lg bg-primary/5 text-primary text-[10px] font-black uppercase tracking-wider">{paper.class}</span>
+                    <span className="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-600 text-[10px] font-semibold uppercase tracking-wider">{paper.class}</span>
                 </div>
-                <h3 className="text-xl font-black font-display text-slate-900 group-hover:text-primary transition-colors line-clamp-2 leading-tight">{paper.title}</h3>
-                <div className="flex items-center gap-2 text-slate-400">
-                    <School className="w-4 h-4" />
-                    <span className="text-xs font-bold text-slate-500 truncate">{paper.schoolName}</span>
+                <h3 className="text-lg font-bold text-slate-900 group-hover:text-slate-700 transition-colors line-clamp-2 leading-tight">{paper.title}</h3>
+                <div className="flex items-center gap-1.5 text-slate-500">
+                    <School className="w-3.5 h-3.5" />
+                    <span className="text-xs font-medium truncate">{paper.schoolName}</span>
                 </div>
             </div>
 
-            <div className="mt-8 pt-5 border-t border-slate-50 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-slate-400">
-                    <Calendar className="w-4 h-4" />
-                    <span className="text-xs font-bold uppercase tracking-wider">
+            <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-slate-500">
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span className="text-xs font-medium uppercase tracking-wider">
                         {new Date(paper.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                     </span>
                 </div>
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="h-9 rounded-lg font-black text-[10px] text-primary hover:bg-primary/5 uppercase tracking-widest"
+                    className="h-8 rounded-md font-semibold text-xs text-slate-600 hover:bg-slate-50"
                     onClick={() => window.open(paper.pdfUrl, "_blank")}
                 >
                     View Paper

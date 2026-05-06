@@ -70,7 +70,7 @@ export class AiService {
             console.warn("[AiService] No API key for structuring. Returning basic structure.");
             return {
                 schoolName: "Modern School",
-                sections: [{ title: "Section A", questions: [{ text: rawText, type: "short" }] }]
+                sections: [{ title: "Section A", questions: [{ text: rawText, type: "question" }] }]
             };
         }
 
@@ -87,7 +87,7 @@ export class AiService {
             1. Identify: School Name, Exam Name (e.g. Annual Examination 2024-25), Class, Subject, Max Marks.
             2. Split questions into Sections (Section A: Multiple Choice, Section B: Short Answer, etc.).
             3. For MCQs, ensure options are parsed correctly.
-            4. Each question object MUST have: 'text', 'marks' (number), and 'type' ('mcq', 'short', 'long', or 'section_header').
+            4. Each question object MUST have: 'text', 'marks' (number), and 'type' (MUST be exactly one of: 'question', 'mcq', 'vsa', 'sa', 'la', 'case_study', 'sub_question', 'section_header').
             5. If a line is just a section heading like "Section A", use type "section_header".
             6. Output ONLY a valid JSON object matching this structure:
                {
@@ -133,12 +133,26 @@ export class AiService {
             const jsonMatch = content.match(/\{[\s\S]*\}/);
             const jsonText = jsonMatch ? jsonMatch[0] : content;
 
-            return JSON.parse(jsonText);
+            const parsed = JSON.parse(jsonText);
+            if (parsed && parsed.sections) {
+                parsed.sections.forEach((sec: any) => {
+                    if (sec.questions) {
+                        sec.questions.forEach((q: any) => {
+                            if (q.type === "short" || q.type === "vsa") q.type = "sa";
+                            if (q.type === "long") q.type = "la";
+                            if (!["question", "mcq", "vsa", "sa", "la", "case_study", "sub_question", "section_header"].includes(q.type)) {
+                                q.type = "question";
+                            }
+                        });
+                    }
+                });
+            }
+            return parsed;
         } catch (error) {
             console.error("[AiService] Structuring failed:", error);
             return {
                 schoolName: "Modern School",
-                sections: [{ title: "Imported Questions", questions: [{ text: rawText, type: "short" }] }]
+                sections: [{ title: "Imported Questions", questions: [{ text: rawText, type: "question" }] }]
             };
         }
     }

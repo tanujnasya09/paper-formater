@@ -174,12 +174,14 @@ export const ocrResponseSchema = z.object({
 });
 export type OcrResponse = z.infer<typeof ocrResponseSchema>;
 
-// Question Paper Structure
 export const questionSchema = z.object({
   id: z.string(),
   text: z.string(),
   marks: z.number().optional(),
   type: z.enum(['section_header', 'question', 'sub_question', 'mcq', 'vsa', 'sa', 'la', 'case_study']).default('question'),
+  options: z.array(z.string()).optional(),
+  answer: z.string().optional(),
+  subQuestions: z.array(z.any()).optional(),
 });
 export type QuestionItem = z.infer<typeof questionSchema>;
 
@@ -191,6 +193,7 @@ export const generatePdfRequestSchema = z.object({
   time: z.string().optional(),
   maxMarks: z.number().optional(),
   instructions: z.array(z.string()).optional(),
+  schoolLogo: z.string().optional(),
   sections: z.array(z.object({
     title: z.string().optional(),
     questions: z.array(questionSchema)

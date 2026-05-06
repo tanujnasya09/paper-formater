@@ -33,16 +33,16 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
       href={href}
       onClick={onClick}
       className={`
-        relative flex items-center gap-2 px-5 py-2.5 rounded-full font-black text-[10px] uppercase tracking-[0.2em] transition-all duration-500 overflow-hidden group
+        relative flex items-center gap-2 px-4 py-2 rounded-lg font-semibold text-sm transition-all duration-300 overflow-hidden group
         ${active
-          ? 'text-primary'
-          : 'text-[#464646]/60 hover:text-[#464646] hover:bg-black/5'}
+          ? 'text-slate-900 bg-slate-100'
+          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'}
       `}
     >
       {active && (
         <motion.div
           layoutId="nav-bg"
-          className="absolute inset-0 bg-primary/10 -z-10 rounded-full"
+          className="absolute inset-0 bg-slate-100 -z-10 rounded-lg"
           transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
         />
       )}
@@ -67,20 +67,19 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
       >
         <div className="max-w-7xl mx-auto px-6 h-16 md:h-20 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-12 h-12 rounded-[1.25rem] bg-gradient-to-br from-primary via-primary to-accent flex items-center justify-center text-white font-black font-display text-2xl shadow-2xl shadow-primary/20 group-hover:shadow-primary/50 group-hover:rotate-6 transition-all duration-500">
+            <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-xl shadow-sm transition-all duration-300">
               Q
             </div>
-            <div className="flex flex-col -space-y-1 group-hover:translate-x-1 transition-transform duration-500">
-              <span className="font-display font-black text-2xl tracking-tighter leading-none">Question<span className="text-primary">AI</span></span>
+            <div className="flex flex-col -space-y-1 transition-transform duration-300">
+              <span className="font-bold text-xl tracking-tight text-slate-900">Question<span className="text-primary">AI</span></span>
               <div className="flex items-center gap-1.5 opacity-60">
-                <div className="w-1 h-1 rounded-full bg-primary" />
-                <span className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em]">SaaS Pack</span>
+                <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">SaaS Pack</span>
               </div>
             </div>
           </Link>
 
           {/* Desktop Nav */}
-          <nav className="hidden lg:flex items-center gap-2 bg-muted/10 p-1.5 rounded-[2rem] border border-border/40 backdrop-blur-sm">
+          <nav className="hidden lg:flex items-center gap-2">
             {!user && (
               <>
                 <NavLink href="/features" active={location === "/features"}>Features</NavLink>
@@ -91,12 +90,12 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
               <>
                 <NavLink href="/dashboard" active={location === "/dashboard"} icon={FileText}>Papers</NavLink>
                 <NavLink href="/create" active={location === "/create"} icon={PlusCircle}>New Build</NavLink>
-                <Link href="/pricing" className="px-5 py-2.5 rounded-2xl bg-primary text-white font-black text-sm uppercase tracking-widest shadow-xl shadow-primary/25 hover:shadow-primary/40 transition-all hover:-translate-y-0.5 flex items-center gap-2">
+                <Link href="/pricing" className="px-4 py-2 rounded-lg bg-primary text-white font-semibold text-sm shadow-sm hover:bg-primary/90 transition-all flex items-center gap-2">
                   <Zap className="w-4 h-4 fill-white" />
                   {user.credits} Credits
                 </Link>
-                <div className="w-px h-6 bg-border mx-2" />
-                <Button variant="ghost" size="sm" className="rounded-2xl hover:text-destructive hover:bg-destructive/5 font-bold transition-all" onClick={() => logout()}>
+                <div className="w-px h-6 bg-slate-200 mx-2" />
+                <Button variant="ghost" size="sm" className="rounded-lg hover:text-red-600 hover:bg-red-50 font-semibold transition-all" onClick={() => logout()}>
                   <LogOut className="w-4 h-4 mr-2" />
                   Exit
                 </Button>
@@ -104,7 +103,7 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
             ) : (
               <>
                 <NavLink href="/pricing" active={location === "/pricing"} icon={CreditCard}>Pricing</NavLink>
-                <Button size="lg" className="ml-4 rounded-2xl shadow-2xl shadow-primary/30 font-black h-12 px-8" onClick={() => setLocation("/auth")}>
+                <Button size="sm" className="ml-2 rounded-lg shadow-sm font-semibold h-9 px-6 bg-slate-900 text-white hover:bg-slate-800" onClick={() => setLocation("/auth")}>
                   Sign up
                 </Button>
               </>
@@ -138,7 +137,7 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
               transition={{ type: "spring", damping: 20, stiffness: 300 }}
-              className="md:hidden absolute top-20 left-4 right-4 glass-card rounded-3xl p-6 flex flex-col gap-4 z-50 border shadow-2xl"
+              className="md:hidden absolute top-20 left-4 right-4 bg-white rounded-2xl p-6 flex flex-col gap-4 z-50 border border-slate-200 shadow-2xl"
             >
               {user ? (
                 <>
@@ -156,7 +155,7 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
                   <NavLink href="/pricing" active={location === "/pricing"} icon={CreditCard}>
                     Pricing & Credits ({user.credits})
                   </NavLink>
-                  <Button variant="ghost" className="justify-start text-destructive rounded-xl mt-2" onClick={() => logout()}>
+                  <Button variant="ghost" className="justify-start text-destructive rounded-lg mt-2" onClick={() => logout()}>
                     <LogOut className="w-4 h-4 mr-2" />
                     Sign Out
                   </Button>
@@ -166,7 +165,7 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
                   <NavLink href="/features" active={location === "/features"} onClick={() => setIsMobileMenuOpen(false)}>Features</NavLink>
                   <NavLink href="/how-it-works" active={location === "/how-it-works"} onClick={() => setIsMobileMenuOpen(false)}>Process</NavLink>
                   <NavLink href="/pricing" active={location === "/pricing"} icon={CreditCard} onClick={() => setIsMobileMenuOpen(false)}>Pricing</NavLink>
-                  <Button className="w-full h-12 rounded-2xl shadow-lg shadow-primary/25 text-lg font-bold" onClick={() => { setLocation("/auth"); setIsMobileMenuOpen(false); }}>
+                  <Button className="w-full h-12 rounded-lg shadow-sm text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800" onClick={() => { setLocation("/auth"); setIsMobileMenuOpen(false); }}>
                     Teacher Login
                   </Button>
                 </>
@@ -189,29 +188,29 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border/40 bg-[#FCFCFC] py-24 relative overflow-hidden">
-        <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
-        <div className="max-w-7xl mx-auto px-10 grid grid-cols-1 md:grid-cols-4 gap-16">
-          <div className="col-span-1 md:col-span-1 space-y-6">
+      <footer className="border-t border-slate-200 bg-white py-16 relative overflow-hidden">
+        <div className="absolute top-0 left-0 w-full h-px bg-slate-100" />
+        <div className="max-w-7xl mx-auto px-10 grid grid-cols-1 md:grid-cols-4 gap-12">
+          <div className="col-span-1 md:col-span-1 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-white font-black font-display text-xl">
+              <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-lg">
                 Q
               </div>
-              <span className="font-display font-black text-2xl tracking-tighter text-[#464646]">Question<span className="text-primary text-xl">AI</span></span>
+              <span className="font-bold text-xl tracking-tight text-slate-900">Question<span className="text-primary text-xl">AI</span></span>
             </div>
-            <p className="text-[#464646]/60 font-medium text-lg leading-relaxed">
+            <p className="text-slate-500 font-medium text-sm leading-relaxed">
               Empowering teachers with high-accuracy OCR and automated board-aligned formatting.
             </p>
-            <div className="flex gap-4">
-              <a href="#" className="w-10 h-10 rounded-xl bg-secondary/50 flex items-center justify-center text-[#464646]/60 hover:bg-primary/20 hover:text-primary transition-colors cursor-pointer"><Twitter className="w-5 h-5" /></a>
-              <a href="#" className="w-10 h-10 rounded-xl bg-secondary/50 flex items-center justify-center text-[#464646]/60 hover:bg-primary/20 hover:text-primary transition-colors cursor-pointer"><Github className="w-5 h-5" /></a>
-              <a href="#" className="w-10 h-10 rounded-xl bg-secondary/50 flex items-center justify-center text-[#464646]/60 hover:bg-primary/20 hover:text-primary transition-colors cursor-pointer"><Linkedin className="w-5 h-5" /></a>
+            <div className="flex gap-3">
+              <a href="#" className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"><Twitter className="w-4 h-4" /></a>
+              <a href="#" className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"><Github className="w-4 h-4" /></a>
+              <a href="#" className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"><Linkedin className="w-4 h-4" /></a>
             </div>
           </div>
 
-          <div className="space-y-6">
-            <h5 className="font-black font-display uppercase tracking-widest text-xs text-[#464646]">Solutions</h5>
-            <ul className="space-y-4 text-[#464646]/60 font-medium">
+          <div className="space-y-4">
+            <h5 className="font-semibold text-sm text-slate-900">Solutions</h5>
+            <ul className="space-y-3 text-slate-500 font-medium text-sm">
               <li><Link href="/create" className="hover:text-primary transition-colors">Paper Generator</Link></li>
               <li><Link href="/create" className="hover:text-primary transition-colors">OCR Scanner</Link></li>
               <li><Link href="/#how-it-works" className="hover:text-primary transition-colors">How it Works</Link></li>
@@ -219,9 +218,9 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
             </ul>
           </div>
 
-          <div className="space-y-6">
-            <h5 className="font-black font-display uppercase tracking-widest text-xs text-[#464646]">Company</h5>
-            <ul className="space-y-4 text-[#464646]/60 font-medium">
+          <div className="space-y-4">
+            <h5 className="font-semibold text-sm text-slate-900">Company</h5>
+            <ul className="space-y-3 text-slate-500 font-medium text-sm">
               <li><Link href="/" className="hover:text-primary transition-colors">About Us</Link></li>
               <li><Link href="/" className="hover:text-primary transition-colors">Success Stories</Link></li>
               <li><Link href="/" className="hover:text-primary transition-colors">Help Center</Link></li>
@@ -229,23 +228,23 @@ export function Layout({ children, fullBleed = false }: { children: React.ReactN
             </ul>
           </div>
 
-          <div className="space-y-6">
-            <h5 className="font-black font-display uppercase tracking-widest text-xs text-[#464646]">Newsletter</h5>
-            <p className="text-[#464646]/60 text-sm font-medium leading-relaxed">Join 2,000+ teachers for Sunday productivity tips.</p>
+          <div className="space-y-4">
+            <h5 className="font-bold text-xs uppercase tracking-wider text-slate-900">Newsletter</h5>
+            <p className="text-slate-500 text-xs font-normal leading-relaxed">Join 2,000+ teachers for Sunday productivity tips.</p>
             <div className="flex gap-2">
-              <input className="bg-white border border-border/40 rounded-xl px-4 py-2 text-sm w-full outline-none focus:border-primary/50 transition-colors text-[#464646]" placeholder="email@school.edu" />
-              <Button variant="default" size="icon" className="rounded-xl shrink-0 bg-primary hover:bg-primary/90"><ChevronRight className="w-4 h-4 text-white" /></Button>
+              <input className="bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs w-full outline-none focus:border-slate-300 transition-colors text-slate-900" placeholder="email@school.edu" />
+              <Button variant="default" size="icon" className="rounded-lg shrink-0 bg-slate-900 hover:bg-slate-800 text-white"><ChevronRight className="w-4 h-4" /></Button>
             </div>
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto px-10 mt-20 pt-10 border-t border-border/20 flex flex-col md:flex-row justify-between items-center gap-6">
-          <p className="text-[10px] text-[#464646]/40 font-black uppercase tracking-[0.2em]">
+        <div className="max-w-7xl mx-auto px-10 mt-16 pt-8 border-t border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
+          <p className="text-xs text-slate-400 font-medium">
             &copy; {new Date().getFullYear()} QuestionAI • Made for Excellence
           </p>
-          <div className="flex gap-8 text-[10px] font-black text-[#464646]/40 uppercase tracking-[0.2em]">
-            <a href="#" className="hover:text-primary cursor-pointer transition-colors">Privacy Policy</a>
-            <a href="#" className="hover:text-primary cursor-pointer transition-colors">Terms of Service</a>
+          <div className="flex gap-6 text-xs font-medium text-slate-400">
+            <a href="#" className="hover:text-slate-600 cursor-pointer transition-colors">Privacy Policy</a>
+            <a href="#" className="hover:text-slate-600 cursor-pointer transition-colors">Terms of Service</a>
           </div>
         </div>
       </footer>

@@ -20,6 +20,7 @@ import { fileURLToPath } from "url";
 
 import { setupAuth, isAuthenticated } from "./auth";
 import { api } from "./shared/routes";
+import { storage } from "./storage";
 
 // Controllers
 import { processOcr } from "./controller/Ocr.controller.js";
@@ -40,6 +41,7 @@ import {
   listPayments,
   createOrder,
   verifyPayment,
+  razorpayWebhook,
 } from "./controller/payments.controller";
 import {
   listFolders,
@@ -140,10 +142,82 @@ export async function registerRoutes(
   // Track paper download (analytics)
   app.post("/api/papers/:id/download", isAuthenticated, trackDownload);
 
+  // Get dynamic real-time notifications
+  app.get("/api/notifications", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+
+      // 1. Fetch latest 5 papers
+      const userPapers = await storage.getPapersByUserId(userId);
+      const latestPapers = userPapers.slice(0, 5);
+
+      // 2. Fetch latest 5 payments
+      const userPayments = await storage.getPaymentsByUserId(userId);
+      const latestPayments = userPayments.slice(0, 5);
+
+      // 3. Fetch latest 5 batch OCR jobs
+      const userJobs = await storage.getUserBatchJobs(userId);
+      const latestJobs = userJobs.slice(0, 5);
+
+      // 4. Combine and format
+      const notifications: any[] = [];
+
+      latestPapers.forEach((paper) => {
+        notifications.push({
+          id: `paper-${paper.id}`,
+          title: "Paper Generated",
+          time: paper.createdAt,
+          desc: `${paper.title} is ready for download.`,
+          icon: "FileText",
+          color: "text-blue-500",
+        });
+      });
+
+      latestPayments.forEach((payment) => {
+        if (payment.status === "completed") {
+          notifications.push({
+            id: `payment-${payment.id}`,
+            title: "Credits Added",
+            time: payment.createdAt,
+            desc: `You added ${payment.creditsAdded} papers to your account.`,
+            icon: "Zap",
+            color: "text-emerald-500",
+          });
+        }
+      });
+
+      latestJobs.forEach((job) => {
+        const isCompleted = job.status === "completed";
+        notifications.push({
+          id: `job-${job.id}`,
+          title: isCompleted ? "AI Sync Complete" : "AI Sync Processing",
+          time: job.completedAt || job.createdAt,
+          desc: isCompleted 
+            ? `Batch OCR processed ${job.processedFiles}/${job.totalFiles} files successfully.`
+            : `Batch OCR is currently processing (${job.processedFiles}/${job.totalFiles}).`,
+          icon: "Sparkles",
+          color: isCompleted ? "text-indigo-500" : "text-amber-500",
+        });
+      });
+
+      // Sort notifications by time descending
+      notifications.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
+
+      // Limit to latest 10
+      const limitedNotifications = notifications.slice(0, 10);
+
+      res.json(limitedNotifications);
+    } catch (error) {
+      console.error("Failed to fetch notifications:", error);
+      res.status(500).json({ message: "Failed to fetch notifications" });
+    }
+  });
+
   // ── Payments ────────────────────────────────────────────────────────
   app.get(api.payments.list.path, isAuthenticated, listPayments);
   app.post(api.payments.createOrder.path, isAuthenticated, createOrder);
   app.post(api.payments.verify.path, isAuthenticated, verifyPayment);
+  app.post("/api/payments/webhook", razorpayWebhook);
 
   return httpServer;
 }

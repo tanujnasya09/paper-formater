@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Check, Loader2, Zap, Sparkles, Globe, Shield, Star, ChevronRight } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { useCreateOrder, useVerifyPayment } from "@/hooks/use-payments";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -13,126 +12,72 @@ import { CREDIT_PLANS, SUBSCRIPTION_PLANS, Plan } from "@shared/plans";
 export default function PublicPricing() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const createOrder = useCreateOrder();
-  const verifyPayment = useVerifyPayment();
   const [, setLocation] = useLocation();
 
-  const handleBuy = async (planId: string) => {
+  const handleBuy = (planId: string) => {
     if (!user) {
       setLocation("/auth");
       return;
     }
-
-    try {
-      const order = await createOrder.mutateAsync(planId);
-
-      const options = {
-        key: order.keyId,
-        amount: order.amount,
-        currency: order.currency,
-        name: "QuestionAI",
-        description: "Purchase Paper Pack",
-        order_id: order.orderId,
-        handler: async function (response: any) {
-          try {
-            await verifyPayment.mutateAsync({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            });
-            toast({
-              title: "Purchase Successful!",
-              description: "Credits have been added to your account.",
-            });
-            setLocation("/billing");
-          } catch (err: any) {
-            toast({
-              title: "Verification Failed",
-              description: err.message || "Payment verification failed.",
-              variant: "destructive",
-            });
-          }
-        },
-        prefill: {
-          name: user.username,
-          email: user.email || "",
-        },
-        theme: {
-          color: "#FC5301",
-        },
-        modal: {
-          ondismiss: function () {
-            toast({
-              title: "Payment Cancelled",
-              description: "You closed the payment window.",
-            });
-          }
-        }
-      };
-
-      const rzp = new (window as any).Razorpay(options);
-      rzp.open();
-    } catch (error: any) {
-      toast({
-        title: "Purchase Failed",
-        description: error.message || "Something went wrong. Please try again.",
-        variant: "destructive"
-      });
-    }
+    window.location.href = `/payment?plan=${planId}`;
   };
 
   return (
     <Layout fullBleed={true}>
       <div className="relative min-h-screen bg-[#FCFCFC]">
-        {/* Cinematic Header */}
-        <section className="relative pt-32 pb-24 px-6 overflow-hidden">
-          {/* Background Mesh */}
-          <div className="absolute inset-0 bg-mesh opacity-40 -z-10" />
-          <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-primary/20 rounded-full blur-[120px] -z-10 animate-pulse" />
+        {/* Header */}
+        <section className="relative pt-32 pb-24 px-6 overflow-hidden bg-white">
+          {/* Cinematic Background */}
+          <div className="absolute inset-0 bg-grid opacity-[0.03] -z-10" />
+          <div className="absolute -top-24 left-1/4 w-[600px] h-[600px] bg-primary/10 rounded-full blur-[120px] -z-10 animate-pulse" />
+          <div className="absolute top-1/4 -right-24 w-[400px] h-[400px] bg-indigo-100 rounded-full blur-[100px] -z-10 opacity-60" />
 
-          <div className="max-w-7xl mx-auto text-center space-y-8">
+          <div className="max-w-7xl mx-auto text-center relative">
             <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="inline-flex items-center gap-3 px-5 py-2 rounded-full bg-primary/10 text-primary text-[10px] font-black uppercase tracking-[0.3em] mb-4 border border-primary/20 backdrop-blur-md"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6 }}
             >
-              <Zap className="w-3 h-3 fill-primary" />
-              Transparent Licensing
+              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/5 text-primary text-[10px] font-bold uppercase tracking-widest mb-6 border border-primary/10 backdrop-blur-sm">
+                <Zap className="w-3 h-3 fill-primary" />
+                Transparent Licensing
+              </span>
+              <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-slate-900 mb-8 leading-[1.1]">
+                Simple Value. <br />
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-indigo-600">Zero Traps.</span>
+              </h1>
+              <p className="text-lg md:text-xl text-slate-500 max-w-2xl mx-auto font-normal leading-relaxed">
+                Choose the plan that matches your teaching volume. No recurring fees, just professional results.
+              </p>
             </motion.div>
-            <h1 className="text-6xl md:text-8xl font-display font-black tracking-tight leading-[1] text-slate-900">
-              Simple Value. <br />
-              <span className="text-gradient italic">Zero Traps.</span>
-            </h1>
-            <p className="text-xl md:text-2xl text-slate-500 max-w-2xl mx-auto font-medium leading-relaxed">
-              Choose the plan that matches your teaching volume. No recurring fees, just results.
-            </p>
           </div>
         </section>
 
         {/* Pricing Grid */}
-        <section className="max-w-7xl mx-auto px-6 pb-40">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+        <section className="max-w-7xl mx-auto px-6 pb-24 relative">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 items-stretch">
             {CREDIT_PLANS.map((plan, idx) => (
               <PricingCard
                 key={plan.id}
                 plan={plan}
                 idx={idx}
                 onBuy={() => handleBuy(plan.id)}
-                isLoading={createOrder.isPending || verifyPayment.isPending}
               />
             ))}
           </div>
         </section>
 
         {/* FAQ Section */}
-        <section className="bg-slate-900 py-32 px-6 relative overflow-hidden text-white">
-          <div className="absolute inset-0 bg-grid opacity-[0.05] invert" />
-          <div className="max-w-4xl mx-auto relative z-10">
-            <div className="text-center mb-24 space-y-6">
-              <h2 className="text-3xl md:text-5xl font-black font-display tracking-tight text-white">Common Questions</h2>
-              <p className="text-white/40 text-lg font-medium">Everything you need to know about our credits and licensing.</p>
+        <section className="bg-slate-50 border-y border-slate-200 py-32 px-6">
+          <div className="max-w-4xl mx-auto">
+            <div className="text-center mb-16 space-y-4">
+              <span className="text-primary text-[10px] font-bold uppercase tracking-widest">Support & Guidance</span>
+              <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-slate-900">Common Questions</h2>
+              <p className="text-slate-500 text-lg font-normal max-w-2xl mx-auto leading-relaxed">
+                Everything you need to know about our credits, licensing, and professional output.
+              </p>
             </div>
-            <div className="space-y-6">
+            <div className="grid md:grid-cols-2 gap-6">
               <FaqItem
                 q="Do my papers expire?"
                 a="No, purchased paper packs never expire. You can use your generations today, next month, or even next year. Any unused free trials also roll over."
@@ -154,19 +99,21 @@ export default function PublicPricing() {
         </section>
 
         {/* Social Proof Footer */}
-        <section className="py-24 px-6 text-center">
-          <div className="max-w-3xl mx-auto space-y-10">
-            <div className="flex justify-center -space-x-4">
-              {[1, 2, 3, 4, 5].map(i => (
-                <div key={i} className="w-14 h-14 rounded-full border-4 border-white bg-slate-100 flex items-center justify-center text-xs font-black text-slate-400">
-                  U{i}
-                </div>
-              ))}
+        <section className="py-24 px-6 text-center bg-white">
+          <div className="max-w-4xl mx-auto">
+            <div className="mb-12 flex justify-center gap-1 text-amber-400">
+              {[1, 2, 3, 4, 5].map((i) => <Star key={i} className="w-5 h-5 fill-current" />)}
             </div>
-            <h3 className="text-2xl font-black font-display text-slate-900 tracking-tight leading-relaxed">
+            <h3 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight leading-relaxed italic mb-8">
               "QuestionAI is the first tool that actually understands <br className="hidden md:block" /> how Indian Boards format exams."
             </h3>
-            <p className="text-sm font-black uppercase tracking-[0.3em] text-primary">— 2,000+ Educators Empowered</p>
+            <div className="flex items-center justify-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-slate-100 border border-slate-200" />
+              <div className="text-left">
+                <p className="font-bold text-slate-900 leading-none mb-1">Rohan Sharma</p>
+                <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">HOD Physics, Delhi Public School</p>
+              </div>
+            </div>
           </div>
         </section>
       </div>
@@ -174,77 +121,81 @@ export default function PublicPricing() {
   );
 }
 
-function PricingCard({ plan, idx, onBuy, isLoading }: { plan: Plan, idx: number, onBuy: () => void, isLoading: boolean }) {
+function PricingCard({ plan, idx, onBuy }: { plan: Plan, idx: number, onBuy: () => void }) {
   const isBest = plan.id === "pro";
   const isFree = plan.price === 0;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 30 }}
+      initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
-      transition={{ delay: idx * 0.1 }}
-      className={`relative h-full flex flex-col group ${isBest ? 'z-10 scale-105' : ''}`}
+      transition={{ delay: idx * 0.05 }}
+      className={`relative h-full flex flex-col group`}
     >
-      {isBest && (
-        <div className="absolute -top-6 left-0 right-0 z-20 flex justify-center">
-          <motion.span
-            animate={{ scale: [1, 1.05, 1] }}
-            transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-            className="bg-slate-900 text-white text-[9px] font-black uppercase tracking-[0.3em] px-6 py-2 rounded-full shadow-2xl block border border-white/20"
-          >
-            Recommended Choice
-          </motion.span>
-        </div>
-      )}
-
-      <Card className={`
-        h-full flex flex-col rounded-[3.5rem] p-4 transition-all duration-500 relative overflow-hidden group spotlight
-        ${isBest ? 'border-primary/40 border-2 bg-white shadow-[0_40px_80px_-15px_rgba(252,196,37,0.15)]' : 'border-slate-200/60 border bg-white shadow-sm hover:shadow-xl'}
-      `}>
+      <Card className={cn(
+        "h-full flex flex-col transition-all duration-500 relative bg-white rounded-2xl overflow-hidden",
+        isBest ? "border-primary border-2 shadow-2xl shadow-primary/10" : "border-slate-200 shadow-sm hover:shadow-xl hover:shadow-slate-200/50"
+      )}>
         {isBest && (
-          <div className="absolute top-0 right-0 p-10 opacity-[0.03] group-hover:opacity-10 transition-opacity">
-            <Zap className="w-48 h-48 text-primary rotate-12" />
+          <div className="absolute top-0 right-0 p-0 overflow-hidden w-32 h-32 pointer-events-none">
+            <div className="absolute top-[22px] right-[-32px] rotate-45 bg-primary text-white text-[9px] font-bold uppercase tracking-widest py-1.5 px-12 shadow-sm">
+              Popular
+            </div>
           </div>
         )}
 
-        <CardHeader className="text-center pb-12 pt-14 space-y-6">
-          <CardTitle className="text-xs font-black font-display uppercase tracking-[0.4em] text-slate-400">{plan.name}</CardTitle>
-          <div className="flex flex-col items-center">
-            <span className="text-7xl font-black font-display tracking-tight leading-none text-slate-900">
-              {isFree ? "Free" : `₹${plan.price}`}
+        <div className="p-8 pb-0 text-left">
+          <span className={cn(
+            "text-[10px] font-bold uppercase tracking-[0.2em] mb-6 block",
+            isBest ? "text-primary" : "text-slate-400"
+          )}>
+            {plan.name}
+          </span>
+          <div className="flex items-baseline gap-1.5 mb-3">
+            {!isFree && <span className="text-2xl font-bold text-slate-900 align-top">₹</span>}
+            <span className="text-6xl font-bold tracking-tighter text-slate-900">
+              {isFree ? "Free" : plan.price}
             </span>
-            {!isFree && <span className="text-[10px] font-black uppercase tracking-widest text-[#464646]/30 mt-4">One-time payment</span>}
+            <span className="text-sm font-medium text-slate-400">/ pack</span>
           </div>
-          <CardDescription className="text-lg font-bold text-slate-500 leading-relaxed px-4 h-16 line-clamp-2">
+          <p className="text-sm font-normal text-slate-500 leading-relaxed h-12">
             {plan.description}
-          </CardDescription>
-        </CardHeader>
+          </p>
+        </div>
 
-        <CardContent className="flex-1 flex flex-col px-10 pb-12">
-          <div className="space-y-6 mb-16 flex-1 pt-8 border-t border-slate-50">
+        <div className="p-8 flex-1 flex flex-col">
+          <div className="space-y-4 mb-10 flex-1">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-4">What's Included</p>
             {plan.features.map((feature: string, i: number) => (
-              <li key={i} className="flex items-center text-sm font-bold text-slate-600 list-none group-hover:translate-x-1 transition-transform">
-                <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center mr-5 shrink-0 border border-slate-100 group-hover:bg-primary/10 group-hover:border-primary/20">
-                  <Check className="w-4 h-4 text-slate-400 group-hover:text-primary" />
+              <li key={i} className="flex items-start text-sm font-medium text-slate-600 list-none group/feat">
+                <div className={cn(
+                  "w-5 h-5 rounded-full flex items-center justify-center mr-3 shrink-0 transition-colors",
+                  isBest ? "bg-primary/10 text-primary" : "bg-slate-100 text-slate-400"
+                )}>
+                  <Check className="w-3 h-3" />
                 </div>
-                {feature}
+                <span className="leading-tight group-hover/feat:text-slate-900 transition-colors">{feature}</span>
               </li>
             ))}
           </div>
 
           <Button
-            size="xl"
             className={cn(
-              "w-full h-16 rounded-[1.5rem] font-black text-xs uppercase tracking-[0.2em] shadow-2xl transition-all",
-              isBest ? "bg-primary text-[#464646] hover:bg-primary/90 shadow-primary/20" : "bg-slate-900 text-white hover:bg-black"
+              "w-full h-12 rounded-lg font-bold text-sm tracking-tight transition-all duration-300",
+              isBest ? "bg-primary text-white hover:bg-primary/90 shadow-lg shadow-primary/20" : "bg-slate-900 text-white hover:bg-slate-800"
             )}
-            disabled={isFree || isLoading}
+            disabled={isFree}
             onClick={onBuy}
           >
-            {isLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : isFree ? "Get Started Free" : "Buy This Pack"}
+            {isFree ? "Default Plan" : `Upgrade to ${plan.name}`}
+            {!isFree && <ChevronRight className="w-4 h-4 ml-2" />}
           </Button>
-        </CardContent>
+          
+          <p className="text-center mt-4 text-[10px] text-slate-400 font-medium uppercase tracking-wider">
+            {isFree ? "Standard Support" : "Priority Cloud Support"}
+          </p>
+        </div>
       </Card>
     </motion.div>
   );
@@ -252,9 +203,9 @@ function PricingCard({ plan, idx, onBuy, isLoading }: { plan: Plan, idx: number,
 
 function FaqItem({ q, a }: { q: string, a: string }) {
   return (
-    <div className="p-8 rounded-[2.5rem] bg-white/5 border border-white/10 hover:border-primary/40 transition-all duration-500 group">
-      <h4 className="text-xl font-black font-display mb-4 text-white group-hover:text-primary transition-colors">{q}</h4>
-      <p className="text-white/40 text-base font-medium leading-relaxed">{a}</p>
+    <div className="p-8 rounded-xl bg-white border border-slate-200 hover:border-primary/20 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 group">
+      <h4 className="text-lg font-bold mb-3 text-slate-900 group-hover:text-primary transition-colors">{q}</h4>
+      <p className="text-slate-500 text-sm font-normal leading-relaxed">{a}</p>
     </div>
   )
 }

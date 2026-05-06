@@ -1,5 +1,9 @@
 import { createWorker } from "tesseract.js";
 import sharp from "sharp";
+import { SarvamAIClient } from "sarvamai";
+import { unzipSync } from "fflate";
+import fs from "fs";
+import path from "path";
 
 export interface OcrResult {
     text: string;
@@ -11,8 +15,6 @@ export interface OcrResult {
 export type SupportedLanguage =
     | "en-IN" | "hi-IN" | "bn-IN" | "ta-IN" | "te-IN"
     | "mr-IN" | "gu-IN" | "kn-IN" | "ml-IN" | "od-IN" | "pa-IN";
-
-const SARVAM_VISION_URL = "https://api.sarvam.ai/vision";
 
 export class OcrService {
     private readonly apiKey: string | null;
@@ -55,41 +57,65 @@ export class OcrService {
             .jpeg({ quality: 70 })
             .toBuffer();
 
-        console.info("[Sarvam] Calling Vision API...");
+        console.info("[Sarvam] Using Document Intelligence to extract text via official SDK...");
         console.info("[Sarvam] Image size:", Math.round(jpegBuffer.length / 1024), "KB");
 
-        const formData = new FormData();
-        const blob = new Blob([jpegBuffer], { type: "image/jpeg" });
-        formData.append("file", blob, "scan.jpg");
-        formData.append("prompt_type", "default_ocr");
-        formData.append("prompt", "Read the text in this image. Output only the text, preserving line breaks and structure.");
-
-        const res = await fetch(SARVAM_VISION_URL, {
-            method: "POST",
-            headers: {
-                "api-subscription-key": this.apiKey!,
-            },
-            body: formData,
+        const client = new SarvamAIClient({
+            apiSubscriptionKey: this.apiKey!,
         });
 
-        const resBody = await res.text();
-        console.info(`[Sarvam] Vision API → ${res.status}`);
-
-        if (!res.ok) {
-            console.error("[Sarvam] Error:", resBody.slice(0, 300));
-            throw new Error(`Sarvam Vision API failed ${res.status}: ${resBody}`);
+        const tempDir = path.resolve("scratch");
+        if (!fs.existsSync(tempDir)) {
+            fs.mkdirSync(tempDir, { recursive: true });
         }
+        const tempFilePath = path.join(tempDir, `scan_${Date.now()}.jpg`);
+        fs.writeFileSync(tempFilePath, jpegBuffer);
 
-        const data = JSON.parse(resBody) as { content: string; request_id: string };
-        const text = data.content?.trim() ?? "";
+        try {
+            const job = await client.documentIntelligence.createJob({
+                language: language,
+                outputFormat: "md",
+            });
+            await job.uploadFile(tempFilePath);
+            await job.start();
+            await job.waitUntilComplete();
 
-        if (!text) throw new OcrValidationError("No text found. Try a clearer photo.");
+            const tempZipPath = path.join(tempDir, `output_${Date.now()}.zip`);
+            await job.downloadOutput(tempZipPath);
 
-        console.info("[Sarvam] request_id:", data.request_id);
-        console.info("[Sarvam] Text length:", text.length, "chars");
-        console.info("[Sarvam] Preview:", text.slice(0, 150));
+            const zipBuffer = fs.readFileSync(tempZipPath);
+            const unzipped = unzipSync(new Uint8Array(zipBuffer));
+            let text = "";
 
-        return { text, confidence: 90, engine: "sarvam", language };
+            for (const [filename, fileData] of Object.entries(unzipped)) {
+                if (filename.endsWith(".md") || filename.endsWith(".html")) {
+                    text = Buffer.from(fileData).toString("utf8");
+                    break;
+                }
+            }
+
+            // Cleanup temp files
+            try { fs.unlinkSync(tempFilePath); } catch (err) {}
+            try { fs.unlinkSync(tempZipPath); } catch (err) {}
+
+            text = text.replace(/<\/?table[^>]*>/gi, "");
+            text = text.replace(/<\/?thead[^>]*>/gi, "");
+            text = text.replace(/<\/?tbody[^>]*>/gi, "");
+            text = text.replace(/<\/?tr[^>]*>/gi, "\n");
+            text = text.replace(/<\/?td[^>]*>/gi, " ");
+            text = text.replace(/<\/?th[^>]*>/gi, " ");
+            text = text.replace(/<[^>]+>/g, ""); 
+            text = text.replace(/\n\s*\n/g, "\n");
+
+            text = text.trim();
+            if (!text) throw new OcrValidationError("No text found. Try a clearer photo.");
+
+            console.info("[Sarvam] Text length:", text.length, "chars");
+            return { text, confidence: 95, engine: "sarvam", language };
+        } catch (err: any) {
+            try { fs.unlinkSync(tempFilePath); } catch (e) {}
+            throw err;
+        }
     }
 
     private async extractWithTesseract(imageBuffer: Buffer): Promise<OcrResult> {

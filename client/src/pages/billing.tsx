@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { Button } from "@/components/ui/button";
@@ -14,11 +15,12 @@ import {
     ArrowRight
 } from "lucide-react";
 import { motion } from "framer-motion";
-import { useCreateOrder, useVerifyPayment, usePayments } from "@/hooks/use-payments";
+import { usePayments, useCreateOrder, useVerifyPayment } from "@/hooks/use-payments";
 import { useToast } from "@/hooks/use-toast";
 import { CREDIT_PLANS, RESTRICTIONS } from "@shared/plans";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { useLocation } from "wouter";
 
 export default function BillingPage() {
     const { user } = useAuth();
@@ -26,19 +28,66 @@ export default function BillingPage() {
     const { data: payments, isLoading: isLoadingPayments } = usePayments();
     const createOrder = useCreateOrder();
     const verifyPayment = useVerifyPayment();
+    const [, setLocation] = useLocation();
+
+    const [isPaying, setIsPaying] = useState<string | null>(null);
 
     if (!user) return null;
 
+    const loadRazorpayScript = () => {
+        return new Promise((resolve) => {
+            if ((window as any).Razorpay) {
+                resolve(true);
+                return;
+            }
+            const script = document.createElement("script");
+            script.src = "https://checkout.razorpay.com/v1/checkout.js";
+            script.onload = () => resolve(true);
+            script.onerror = () => resolve(false);
+            document.body.appendChild(script);
+        });
+    };
+
     const handleBuy = async (planId: string) => {
+        setIsPaying(planId);
         try {
+            const isScriptLoaded = await loadRazorpayScript();
+            if (!isScriptLoaded) {
+                toast({
+                    title: "Network Error",
+                    description: "Razorpay SDK failed to load. Please check your internet connection.",
+                    variant: "destructive",
+                });
+                setIsPaying(null);
+                return;
+            }
+
             const order = await createOrder.mutateAsync(planId);
+
+            if (order.isMock) {
+                toast({
+                    title: "Mock Mode Active",
+                    description: "No live Razorpay keys configured. Completing mock payment...",
+                });
+                await verifyPayment.mutateAsync({
+                    razorpay_order_id: order.orderId,
+                    razorpay_payment_id: `mock_pay_${Date.now()}`,
+                    razorpay_signature: "mock_signature",
+                });
+                toast({
+                    title: "Success!",
+                    description: "Credits added to your account.",
+                });
+                setIsPaying(null);
+                return;
+            }
 
             const options = {
                 key: order.keyId,
                 amount: order.amount,
                 currency: order.currency,
                 name: "QuestionAI",
-                description: "Purchase Paper Pack",
+                description: `Purchase ${planId} Pack`,
                 order_id: order.orderId,
                 handler: async function (response: any) {
                     try {
@@ -48,8 +97,8 @@ export default function BillingPage() {
                             razorpay_signature: response.razorpay_signature,
                         });
                         toast({
-                            title: "Credits Added!",
-                            description: "Your balance has been updated successfully.",
+                            title: "Payment Successful!",
+                            description: "Your credits have been added to your account.",
                         });
                     } catch (err: any) {
                         toast({
@@ -57,6 +106,8 @@ export default function BillingPage() {
                             description: err.message || "Payment verification failed.",
                             variant: "destructive",
                         });
+                    } finally {
+                        setIsPaying(null);
                     }
                 },
                 prefill: {
@@ -64,14 +115,11 @@ export default function BillingPage() {
                     email: user.email || "",
                 },
                 theme: {
-                    color: "#3b82f6",
+                    color: "#6366f1",
                 },
                 modal: {
                     ondismiss: function () {
-                        toast({
-                            title: "Payment Cancelled",
-                            description: "You closed the payment window.",
-                        });
+                        setIsPaying(null);
                     }
                 }
             };
@@ -80,10 +128,11 @@ export default function BillingPage() {
             rzp.open();
         } catch (error: any) {
             toast({
-                title: "Payment Error",
+                title: "Error initializing checkout",
                 description: error.message || "Something went wrong.",
-                variant: "destructive"
+                variant: "destructive",
             });
+            setIsPaying(null);
         }
     };
 
@@ -95,8 +144,8 @@ export default function BillingPage() {
                 {/* Header Section */}
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
                     <div>
-                        <h1 className="text-4xl font-black font-display text-slate-900 leading-none mb-2">Billing & Plan</h1>
-                        <p className="text-slate-500 font-medium">Manage your subscription, credits, and view payment history.</p>
+                        <h1 className="text-3xl font-bold tracking-tight text-slate-900 leading-none mb-1">Billing & Plan</h1>
+                        <p className="text-slate-500 font-normal text-sm">Manage your subscription, credits, and view payment history.</p>
                     </div>
                 </div>
 
@@ -105,64 +154,64 @@ export default function BillingPage() {
                     <div className="lg:col-span-2 space-y-8">
                         {/* Summary Cards */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <Card className="rounded-[2rem] border-slate-200/60 shadow-sm overflow-hidden group">
-                                <div className="p-8 pb-0">
-                                    <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500">
-                                        <Zap className="w-6 h-6 fill-primary" />
+                            <Card className="rounded-xl border-slate-200 shadow-sm overflow-hidden group">
+                                <div className="p-6 pb-0">
+                                    <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-4 group-hover:scale-105 transition-transform duration-300">
+                                        <Zap className="w-5 h-5" />
                                     </div>
-                                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Papers Remaining</p>
-                                    <h3 className="text-5xl font-black text-slate-900 mb-2">{user.credits}</h3>
-                                    <p className="text-sm font-bold text-slate-500 mb-8 flex items-center gap-1.5">
-                                        High-Resolution PDF Prints <ArrowUpRight className="w-3.5 h-3.5" />
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Papers Remaining</p>
+                                    <h3 className="text-4xl font-bold text-slate-900 mb-2">{user.credits}</h3>
+                                    <p className="text-xs font-semibold text-slate-500 mb-6 flex items-center gap-1.5">
+                                        High-Resolution PDF Prints <ArrowUpRight className="w-3 h-3" />
                                     </p>
                                 </div>
-                                <div className="bg-slate-50 border-t border-slate-100 p-6 flex items-center justify-between">
-                                    <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Never Expires</span>
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                <div className="bg-slate-50 border-t border-slate-100 p-4 flex items-center justify-between">
+                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Never Expires</span>
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                                 </div>
                             </Card>
 
-                            <Card className="rounded-[2rem] border-slate-200/60 shadow-sm overflow-hidden group">
-                                <div className="p-8 pb-0">
-                                    <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500">
-                                        <Gem className="w-6 h-6 fill-indigo-500" />
+                            <Card className="rounded-xl border-slate-200 shadow-sm overflow-hidden group">
+                                <div className="p-6 pb-0">
+                                    <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4 group-hover:scale-105 transition-transform duration-300">
+                                        <Gem className="w-5 h-5" />
                                     </div>
-                                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Account Tier</p>
-                                    <h3 className="text-4xl font-black text-slate-900 mb-2">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Account Tier</p>
+                                    <h3 className="text-4xl font-bold text-slate-900 mb-2">
                                         {user.isPremium ? "Teacher Pro" : "Free Trial"}
                                     </h3>
-                                    <p className="text-sm font-bold text-slate-500 mb-8 flex items-center gap-1.5">
+                                    <p className="text-xs font-semibold text-slate-500 mb-6 flex items-center gap-1.5">
                                         {user.isPremium ? "Premium Benefits Active" : "Trial Restrictions Search"}
                                     </p>
                                 </div>
-                                <div className="bg-slate-50 border-t border-slate-100 p-6 flex items-center justify-between">
-                                    <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Status: {user.isPremium ? "PRO" : "TRIAL"}</span>
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                <div className="bg-slate-50 border-t border-slate-100 p-4 flex items-center justify-between">
+                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status: {user.isPremium ? "PRO" : "TRIAL"}</span>
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                                 </div>
                             </Card>
                         </div>
 
                         {/* Topup Section */}
                         <div className="space-y-6">
-                            <h2 className="text-2xl font-black font-display text-slate-900">Purchase Paper Packs</h2>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <h2 className="text-xl font-bold text-slate-900">Purchase Paper Packs</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                 {CREDIT_PLANS.filter(p => p.id !== 'free').map((plan) => (
-                                    <Card key={plan.id} className="p-8 rounded-[2.5rem] border-slate-200 bg-white hover:border-primary/40 transition-all duration-300 group shadow-sm flex flex-col justify-between">
+                                    <Card key={plan.id} className="p-6 rounded-xl border-slate-200 bg-white hover:border-primary/40 transition-all duration-300 group shadow-sm flex flex-col justify-between">
                                         <div className="mb-8">
-                                            <div className="flex items-center justify-between mb-6">
-                                                <h4 className="text-xl font-black font-display">{plan.name}</h4>
-                                                <span className="bg-slate-50 text-slate-500 text-[10px] font-black px-3 py-1.5 rounded-full uppercase tracking-widest border border-slate-100">
+                                            <div className="flex items-center justify-between mb-4">
+                                                <h4 className="text-lg font-bold">{plan.name}</h4>
+                                                <span className="bg-slate-50 text-slate-500 text-[9px] font-bold px-2 py-1 rounded-md uppercase tracking-wider border border-slate-200">
                                                     Best Value
                                                 </span>
                                             </div>
-                                            <div className="flex items-baseline gap-1 mb-8">
-                                                <span className="text-5xl font-black text-slate-900">₹{plan.price}</span>
-                                                <span className="text-slate-400 font-bold text-sm">/pack</span>
+                                            <div className="flex items-baseline gap-1 mb-6">
+                                                <span className="text-4xl font-bold text-slate-900">₹{plan.price}</span>
+                                                <span className="text-slate-400 font-medium text-xs">/pack</span>
                                             </div>
-                                            <ul className="space-y-4">
+                                            <ul className="space-y-3">
                                                 {plan.features.slice(0, 3).map((f, i) => (
-                                                    <li key={i} className="flex items-center gap-3 text-sm font-bold text-slate-600">
-                                                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                                    <li key={i} className="flex items-center gap-2.5 text-xs font-medium text-slate-600">
+                                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                                                         {f}
                                                     </li>
                                                 ))}
@@ -170,10 +219,14 @@ export default function BillingPage() {
                                         </div>
                                         <Button
                                             onClick={() => handleBuy(plan.id)}
-                                            disabled={createOrder.isPending || verifyPayment.isPending}
-                                            className="w-full h-14 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 bg-slate-900 hover:bg-black shadow-xl"
+                                            disabled={isPaying === plan.id}
+                                            className="w-full h-11 rounded-lg font-bold text-xs uppercase tracking-wider gap-2 bg-slate-900 hover:bg-slate-800 shadow-sm transition-all"
                                         >
-                                            {createOrder.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Get This Pack <ArrowRight className="w-4 h-4" /></>}
+                                            {isPaying === plan.id ? (
+                                                <Loader2 className="w-4 h-4 animate-spin" />
+                                            ) : (
+                                                <>Get This Pack <ArrowRight className="w-3.5 h-3.5" /></>
+                                            )}
                                         </Button>
                                     </Card>
                                 ))}
@@ -181,15 +234,15 @@ export default function BillingPage() {
                         </div>
 
                         {/* Transaction History */}
-                        <Card className="rounded-[2.5rem] border-slate-200/60 bg-white shadow-sm overflow-hidden">
-                            <div className="p-8 flex items-center justify-between border-b border-slate-50">
+                        <Card className="rounded-xl border-slate-200 bg-white shadow-sm overflow-hidden">
+                            <div className="p-6 flex items-center justify-between border-b border-slate-100">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center">
-                                        <History className="w-5 h-5" />
+                                    <div className="w-9 h-9 rounded-lg bg-slate-50 text-slate-400 flex items-center justify-center border border-slate-100">
+                                        <History className="w-4 h-4" />
                                     </div>
-                                    <h3 className="text-xl font-black font-display text-slate-900">Payment History</h3>
+                                    <h3 className="text-lg font-bold text-slate-900">Payment History</h3>
                                 </div>
-                                <Button variant="ghost" className="text-xs font-black uppercase text-slate-400 hover:text-primary">Download All</Button>
+                                <Button variant="ghost" className="text-[10px] font-bold uppercase text-slate-400 hover:text-primary tracking-wider">Download All</Button>
                             </div>
                             <div className="overflow-x-auto">
                                 <table className="w-full">
@@ -243,12 +296,12 @@ export default function BillingPage() {
 
                     {/* Right Col: Plan Comparison / Limits */}
                     <div className="space-y-8">
-                        <Card className="p-8 rounded-[2.5rem] border-slate-900 bg-slate-900 text-white shadow-2xl relative overflow-hidden h-fit sticky top-24">
+                        <Card className="p-6 rounded-xl border-slate-900 bg-slate-900 text-white shadow-xl relative overflow-hidden h-fit sticky top-24">
                             <div className="absolute -top-10 -right-10 w-40 h-40 bg-primary/20 rounded-full blur-[60px]" />
 
-                            <h4 className="text-xl font-black font-display mb-6 pb-6 border-b border-white/10 flex items-center justify-between">
+                            <h4 className="text-lg font-bold mb-6 pb-6 border-b border-white/10 flex items-center justify-between">
                                 Your Limits
-                                <span className="bg-primary text-slate-900 text-[10px] px-3 py-1.5 rounded-xl uppercase tracking-widest">
+                                <span className="bg-primary text-slate-900 text-[9px] px-2 py-1 rounded-md uppercase font-bold tracking-wider">
                                     {user.isPremium ? "Active" : "Trial"}
                                 </span>
                             </h4>
@@ -269,28 +322,28 @@ export default function BillingPage() {
 
                             {/* Upgrade CTA if Free */}
                             {!user.isPremium && (
-                                <div className="mt-10 pt-8 border-t border-white/10 text-center">
-                                    <CardDescription className="text-white/60 mb-6 font-bold leading-relaxed px-2">
+                                <div className="mt-8 pt-6 border-t border-white/10 text-center">
+                                    <CardDescription className="text-white/60 mb-6 font-medium text-xs leading-relaxed px-2">
                                         Unlock the full power of QuestionAI and remove all generation limits.
                                     </CardDescription>
                                     <Button
                                         onClick={() => handleBuy("pro")}
-                                        disabled={createOrder.isPending || verifyPayment.isPending}
-                                        className="w-full h-14 rounded-2xl bg-white text-slate-900 hover:bg-slate-100 font-black uppercase text-xs tracking-widest shadow-xl"
+                                        disabled={isPaying === "pro"}
+                                        className="w-full h-11 rounded-lg bg-white text-slate-900 hover:bg-slate-100 font-bold uppercase text-[10px] tracking-wider shadow-sm transition-all"
                                     >
-                                        {createOrder.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Upgrade to Pro"}
+                                        {isPaying === "pro" ? <Loader2 className="w-4 h-4 animate-spin" /> : "Upgrade to Pro"}
                                     </Button>
                                 </div>
                             )}
                         </Card>
 
                         {/* Security Badge */}
-                        <div className="bg-slate-50 border border-slate-200/60 p-8 rounded-[2rem] text-center space-y-4">
-                            <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center mx-auto shadow-sm">
-                                <AlertCircle className="w-6 h-6 text-slate-400" />
+                        <div className="bg-slate-50 border border-slate-200 p-6 rounded-xl text-center space-y-3">
+                            <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center mx-auto shadow-sm border border-slate-100">
+                                <AlertCircle className="w-5 h-5 text-slate-400" />
                             </div>
-                            <h5 className="font-display font-black text-slate-900 uppercase text-xs tracking-[0.2em]">Secure Payments</h5>
-                            <p className="text-slate-500 text-[11px] font-bold leading-relaxed px-4">
+                            <h5 className="font-bold text-slate-900 uppercase text-[10px] tracking-wider">Secure Payments</h5>
+                            <p className="text-slate-500 text-[11px] font-normal leading-relaxed px-2">
                                 Transactions are encrypted via Razorpay. We do not store your card or bank details.
                             </p>
                         </div>

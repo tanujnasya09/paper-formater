@@ -14,7 +14,7 @@ import {
   FileText, ArrowLeft, Download, Info, Sparkles,
   Image as ImageIcon, School, AlertTriangle, Globe,
   Zap, Camera, Pencil, BookOpen, Zap as Lightning, Users,
-  Trash2, Search, Filter, Star, Target, Eye, FolderIcon
+  Trash2, Search, Filter, Star, Target, Eye, FolderIcon, PanelLeftClose, PanelLeftOpen, ChevronRightIcon
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { type QuestionItem } from "@shared/schema";
@@ -46,10 +46,14 @@ export default function CreatePaper() {
   const [examTitle, setExamTitle] = useState("Annual Examination 2024-25");
   const [className, setClassName] = useState("");
   const [subject, setSubject] = useState("");
+  const [time, setTime] = useState("3 Hours");
+  const [instructionsText, setInstructionsText] = useState("1. All questions are compulsory.\n2. Figures to the right indicate full marks.");
   const [generatedPdfUrl, setGeneratedPdfUrl] = useState<string | null>(null);
+  const [schoolLogo, setSchoolLogo] = useState<string | null>(null);
 
   const [previewTemplate, setPreviewTemplate] = useState<any | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   const restriction = user?.isPremium ? RESTRICTIONS.paid : RESTRICTIONS.free;
 
@@ -119,13 +123,25 @@ export default function CreatePaper() {
       setClassName(template.defaults?.className || "");
       setSubject(template.defaults?.subject || "");
 
-      // Use predefined sections if available, otherwise start empty
-      const initialQuestions: QuestionItem[] = template.sections?.map(s => ({
-        id: Math.random().toString(36).slice(2, 11),
-        text: s.title,
-        type: s.type as any,
-        marks: s.marks
-      })) || [];
+      // Use predefined sections to generate Section Header + Questions
+      const initialQuestions: QuestionItem[] = [];
+      template.sections?.forEach(s => {
+        // 1. Section Header Card
+        initialQuestions.push({
+          id: Math.random().toString(36).slice(2, 11),
+          text: s.title,
+          type: "section_header",
+          marks: 0
+        });
+
+        // 2. Child Question Card
+        initialQuestions.push({
+          id: Math.random().toString(36).slice(2, 11),
+          text: "",
+          type: s.type as any,
+          marks: s.marks ? Math.floor(s.marks / (s.count || 1)) : 1
+        });
+      });
 
       setQuestions(initialQuestions);
       setStep("method");
@@ -134,13 +150,22 @@ export default function CreatePaper() {
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return;
-    const file = e.target.files[0];
+    
+    const files = Array.from(e.target.files);
+    let combinedText = "";
+    
     try {
-      const result = await ocrMutation.mutateAsync({ file, language: selectedLanguage });
-      setOcrResult(result);
-      setRawOcrText(result.text);
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        toast({ title: `Scanning page ${i + 1} of ${files.length}...`, description: "Please hold on." });
+        const result = await ocrMutation.mutateAsync({ file, language: selectedLanguage });
+        combinedText += result.text + "\n\n";
+        setOcrResult(result); // Keeps the last result's metadata (engine, confidence)
+      }
+
+      setRawOcrText(combinedText.trim());
       setStep("ocr-preview");
-      toast({ title: "Scan Complete ✓", description: "Review the extracted text below." });
+      toast({ title: "Scan Complete ✓", description: `Successfully processed ${files.length} page(s).` });
     } catch (error: any) {
       toast({
         title: "Scan Failed",
@@ -156,7 +181,7 @@ export default function CreatePaper() {
       toast({ title: "No questions detected", description: "Try editing the text manually.", variant: "destructive" });
       return;
     }
-    setQuestions((prev) => [...prev, ...parsed]);
+    setQuestions(parsed);
     setStep("edit");
     toast({ title: `${parsed.length} questions detected`, description: "Review and edit before generating." });
   };
@@ -168,7 +193,10 @@ export default function CreatePaper() {
     setQuestions((qs) => qs.filter((q) => q.id !== id));
 
   const handleAddQuestion = () =>
-    setQuestions((qs) => [...qs, { id: Math.random().toString(36).slice(2, 11), text: "", type: "question", marks: 5 }]);
+    setQuestions((qs) => [...qs, { id: Math.random().toString(36).slice(2, 11), text: "", type: "question", marks: 1 }]);
+
+  const handleAddSection = () =>
+    setQuestions((qs) => [...qs, { id: Math.random().toString(36).slice(2, 11), text: "", type: "section_header", marks: 0 }]);
 
   const handlePreviewSubmit = () => {
     if (!schoolName.trim()) {
@@ -188,6 +216,9 @@ export default function CreatePaper() {
       const result = await generateMutation.mutateAsync({
         schoolName, examName: examTitle, class: className, subject,
         maxMarks: totalMarks,
+        time,
+        instructions: instructionsText.split("\n").map(s => s.trim()).filter(Boolean),
+        schoolLogo: schoolLogo || undefined,
         sections: [{ questions }],
       });
       setGeneratedPdfUrl(result.pdfUrl);
@@ -266,13 +297,15 @@ export default function CreatePaper() {
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
             className="flex flex-col gap-10"
           >
-            <div className="text-center space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-black uppercase tracking-widest mb-2">
+            <div className="text-center relative py-12">
+              <div className="absolute inset-0 bg-grid opacity-[0.02] -z-10" />
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 rounded-full blur-[100px] -z-10" />
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/5 text-primary text-[10px] font-bold uppercase tracking-widest mb-4 border border-primary/10">
                 <Sparkles className="w-3 h-3 fill-primary" />
                 Premium Layouts
               </div>
-              <h1 className="text-4xl md:text-5xl font-black font-display tracking-tight text-slate-900 leading-none">Choose A Template</h1>
-              <p className="text-slate-500 font-medium text-lg max-w-2xl mx-auto">Select a board-compliant layout to start. Every template is auto-configurable to your needs.</p>
+              <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-slate-900 leading-tight">Choose A Template</h1>
+              <p className="text-slate-500 font-normal text-lg max-w-2xl mx-auto mt-2">Select a board-compliant layout to start. Every template is auto-configurable to your needs.</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-8">
@@ -284,7 +317,7 @@ export default function CreatePaper() {
                   transition={{ delay: idx * 0.1 }}
                   className="group cursor-pointer flex flex-col h-full"
                 >
-                  <Card className="relative h-full overflow-hidden border-slate-200/60 bg-white rounded-[2.5rem] shadow-sm hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 border-b-8 border-b-transparent hover:border-b-primary/40">
+                  <Card className="relative h-full overflow-hidden border-slate-200 bg-white rounded-xl shadow-sm hover:shadow-xl transition-all duration-500 hover:-translate-y-1 border-b-4 border-b-transparent hover:border-b-primary/40">
                     <div className="h-48 overflow-hidden relative" onClick={() => handleTemplateSelect(template.id)}>
                       <img src={template.image} alt={template.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
                       <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 to-transparent" />
@@ -300,14 +333,14 @@ export default function CreatePaper() {
                         </Button>
                       </div>
                     </div>
-                    <div className="p-7">
-                      <h3 className="text-xl font-black font-display text-slate-900 mb-2 group-hover:text-primary transition-colors">{template.name}</h3>
-                      <p className="text-slate-500 text-sm font-medium leading-relaxed mb-6">{template.description}</p>
+                    <div className="p-6">
+                      <h3 className="text-xl font-bold text-slate-900 mb-2 group-hover:text-primary transition-colors">{template.name}</h3>
+                      <p className="text-slate-500 text-sm font-normal leading-relaxed mb-6">{template.description}</p>
                       <div className="flex items-center justify-between pt-4 border-t border-slate-50">
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-[10px] font-black text-primary uppercase tracking-widest h-auto p-0"
+                          className="text-[10px] font-bold text-primary uppercase tracking-widest h-auto p-0"
                           onClick={(e) => {
                             e.stopPropagation();
                             setPreviewTemplate(template);
@@ -323,12 +356,12 @@ export default function CreatePaper() {
                 </motion.div>
               ))}
 
-              <Card className="flex flex-col items-center justify-center p-8 border-2 border-dashed border-slate-200 rounded-[2.5rem] bg-slate-50/50 hover:bg-white hover:border-primary/40 transition-all cursor-pointer h-full min-h-[300px] text-center" onClick={() => handleTemplateSelect("custom")}>
-                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mb-4 shadow-lg border border-slate-100">
+              <Card className="flex flex-col items-center justify-center p-8 border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 hover:bg-white hover:border-primary/40 transition-all cursor-pointer h-full min-h-[300px] text-center" onClick={() => handleTemplateSelect("custom")}>
+                <div className="w-16 h-16 bg-white rounded-xl flex items-center justify-center mb-4 shadow-lg border border-slate-100">
                   <Plus className="w-8 h-8 text-primary" />
                 </div>
-                <h3 className="text-lg font-black font-display text-slate-900">Custom Layout</h3>
-                <p className="text-slate-500 text-xs font-medium mt-1">Start with a blank canvas</p>
+                <h3 className="text-lg font-bold text-slate-900">Custom Layout</h3>
+                <p className="text-slate-500 text-xs font-normal mt-1">Start with a blank canvas</p>
               </Card>
             </div>
           </motion.div>
@@ -340,9 +373,11 @@ export default function CreatePaper() {
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
             className="max-w-4xl mx-auto flex flex-col items-center gap-10"
           >
-            <div className="text-center">
-              <h2 className="text-3xl font-black font-display text-slate-900 mb-2">How would you like to build?</h2>
-              <p className="text-slate-500 font-medium">Choose an automated AI scan or manual construction.</p>
+            <div className="text-center relative py-12">
+              <div className="absolute inset-0 bg-grid opacity-[0.02] -z-10" />
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 rounded-full blur-[100px] -z-10" />
+              <h2 className="text-3xl font-bold tracking-tight text-slate-900 mb-2">How would you like to build?</h2>
+              <p className="text-slate-500 font-normal">Choose an automated AI scan or manual construction.</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
@@ -350,29 +385,29 @@ export default function CreatePaper() {
                 onClick={() => {
                   setStep("upload");
                 }}
-                className="p-10 border-slate-200/60 bg-white rounded-[2.5rem] shadow-sm hover:shadow-2xl hover:shadow-primary/10 transition-all duration-500 cursor-pointer group text-center flex flex-col items-center relative overflow-hidden"
+                className="p-10 border-slate-200 bg-white rounded-xl shadow-sm hover:shadow-xl hover:shadow-primary/5 transition-all duration-500 cursor-pointer group text-center flex flex-col items-center relative overflow-hidden"
               >
-                <div className="w-20 h-20 rounded-3xl bg-primary/10 text-primary flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500">
+                <div className="w-20 h-20 rounded-2xl bg-primary/5 text-primary flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500 border border-primary/10">
                   <Camera className="w-10 h-10" />
                 </div>
-                <h3 className="text-2xl font-black font-display text-slate-900 mb-3">Sarvam AI Scanner</h3>
-                <p className="text-slate-500 font-medium mb-8">Scan handwritten or printed papers. High-accuracy extraction for Hindi, English & Maths.</p>
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-widest mb-6">
+                <h3 className="text-2xl font-bold text-slate-900 mb-3 tracking-tight">Sarvam AI Scanner</h3>
+                <p className="text-slate-500 font-normal mb-8">Scan handwritten or printed papers. High-accuracy extraction for Hindi, English & Maths.</p>
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-600 text-[10px] font-bold uppercase tracking-widest mb-6">
                   <CheckCircle className="w-3 h-3" /> Full Accuracy Included
                 </div>
-                <Button className="w-full h-12 rounded-2xl font-bold bg-primary text-white">Select Scanner</Button>
+                <Button className="w-full h-11 rounded-lg font-bold bg-slate-900 text-white hover:bg-slate-800 shadow-sm">Select Scanner</Button>
               </Card>
 
               <Card
                 onClick={() => setStep("edit")}
-                className="p-10 border-slate-200/60 bg-white rounded-[2.5rem] shadow-sm hover:shadow-2xl hover:shadow-slate-900/5 transition-all duration-500 cursor-pointer group text-center flex flex-col items-center"
+                className="p-10 border-slate-200 bg-white rounded-xl shadow-sm hover:shadow-xl hover:shadow-slate-900/5 transition-all duration-500 cursor-pointer group text-center flex flex-col items-center"
               >
-                <div className="w-20 h-20 rounded-3xl bg-slate-100 text-slate-400 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500">
+                <div className="w-20 h-20 rounded-2xl bg-slate-50 text-slate-400 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500 border border-slate-100">
                   <Pencil className="w-10 h-10" />
                 </div>
-                <h3 className="text-2xl font-black font-display text-slate-900 mb-3">Manual Builder</h3>
-                <p className="text-slate-500 font-medium mb-8">Type questions yourself. Best for creating fresh exams from scratch with our editor.</p>
-                <Button variant="outline" className="w-full h-12 rounded-2xl border-slate-200 font-bold">Start From Blank</Button>
+                <h3 className="text-2xl font-bold text-slate-900 mb-3 tracking-tight">Manual Builder</h3>
+                <p className="text-slate-500 font-normal mb-8">Type questions yourself. Best for creating fresh exams from scratch with our editor.</p>
+                <Button variant="outline" className="w-full h-11 rounded-lg border-slate-200 font-semibold text-slate-700">Start From Blank</Button>
               </Card>
             </div>
 
@@ -414,47 +449,52 @@ export default function CreatePaper() {
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200/60 rounded-2xl p-4 shadow-sm flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-xl">
+              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-xl">
                   {currentTemplate?.icon || "📄"}
                 </div>
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Template</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Template</p>
                   <p className="text-sm font-bold text-slate-900">{currentTemplate?.name || "Custom"}</p>
                 </div>
               </div>
             </div>
 
             {/* Upload Zone */}
-            <div className="relative border-2 border-dashed border-slate-200 rounded-[2.5rem] bg-white hover:border-primary/50 transition-all duration-500 group overflow-hidden shadow-sm hover:shadow-2xl hover:shadow-primary/5">
+            <div className="relative border-2 border-dashed border-slate-200 rounded-xl bg-white hover:border-primary/50 transition-all duration-500 group overflow-hidden shadow-sm">
               <input
                 type="file"
+                multiple
                 accept="image/jpeg,image/png,image/webp"
                 onChange={handleFileUpload}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                 disabled={ocrMutation.isPending}
               />
-              <div className="flex flex-col items-center justify-center py-20 px-8 text-center transition-all duration-500 group-hover:scale-[1.02]">
+              <div className="flex flex-col items-center justify-center py-16 px-8 text-center transition-all duration-500">
                 <div className={cn(
-                  "w-24 h-24 rounded-[2.5rem] flex items-center justify-center mb-8 shadow-xl transition-all duration-500",
+                  "w-20 h-20 rounded-2xl flex items-center justify-center mb-6 shadow-sm transition-all duration-500",
                   ocrMutation.isPending ? "bg-primary text-white" : "bg-slate-50 text-slate-300 group-hover:bg-primary group-hover:text-white"
                 )}>
                   {ocrMutation.isPending
-                    ? <Loader2 className="w-12 h-12 animate-spin" />
-                    : <Camera className="w-12 h-12" />
+                    ? <Loader2 className="w-10 h-10 animate-spin" />
+                    : <Camera className="w-10 h-10" />
                   }
                 </div>
-                <h3 className="text-2xl font-black font-display text-slate-900 mb-2">
+                <h3 className="text-2xl font-bold text-slate-900 mb-2 tracking-tight">
                   {ocrMutation.isPending ? "Analysing Script…" : "Select Image"}
                 </h3>
-                <p className="text-slate-500 font-medium mb-8 max-w-xs">
-                  {ocrMutation.isPending ? "Extracting text using Sarvam AI OCR. Please hold on." : "Click or drag to upload your paper script photo."}
+                <p className="text-slate-500 font-normal text-sm mb-4 max-w-xs">
+                  {ocrMutation.isPending ? "Extracting text using Sarvam AI OCR. Please hold on." : "Click or drag to upload your paper script photo(s)."}
                 </p>
+                <div className="bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold px-3 py-2 rounded-lg mb-8 max-w-xs flex items-center gap-2 text-left">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <p><strong>Disclaimer:</strong> One page per image only. No side-by-side pages.</p>
+                </div>
                 <div className={cn(
-                  "h-14 px-10 rounded-2xl flex items-center justify-center gap-2 font-black text-sm uppercase tracking-widest border transition-all duration-300",
+                  "h-11 px-8 rounded-lg flex items-center justify-center gap-2 font-bold text-xs uppercase tracking-widest border transition-all duration-300",
                   ocrMutation.isPending
                     ? "bg-slate-50 text-slate-400 border-slate-200"
-                    : "bg-primary text-white border-primary shadow-lg shadow-primary/20"
+                    : "bg-slate-900 text-white border-slate-900 shadow-sm"
                 )}>
                   {ocrMutation.isPending ? "Working..." : "Browse Files"}
                 </div>
@@ -479,14 +519,14 @@ export default function CreatePaper() {
             className="max-w-4xl mx-auto flex flex-col gap-8"
           >
             <div className="text-center">
-              <h2 className="text-3xl font-black font-display text-slate-900 mb-2">Review AI Extraction</h2>
-              <p className="text-slate-500 font-medium">We've extracted the following text. Please fix any typos.</p>
+              <h2 className="text-3xl font-bold tracking-tight text-slate-900 mb-2">Review AI Extraction</h2>
+              <p className="text-slate-500 font-normal">We've extracted the following text. Please fix any typos.</p>
             </div>
 
             {/* Confidence Badge */}
             {confidenceInfo && (
               <div className={cn(
-                "flex items-center justify-between px-6 py-4 rounded-3xl border shadow-sm",
+                "flex items-center justify-between px-6 py-4 rounded-xl border shadow-sm",
                 confidenceInfo.color === "emerald" ? "bg-emerald-50 border-emerald-100 text-emerald-700" :
                   confidenceInfo.color === "yellow" ? "bg-amber-50 border-amber-100 text-amber-700" :
                     "bg-red-50 border-red-100 text-red-700"
@@ -502,13 +542,13 @@ export default function CreatePaper() {
             )}
 
             {/* Text Editor */}
-            <Card className="border-slate-200/60 bg-white rounded-[2.5rem] shadow-sm overflow-hidden flex flex-col">
-              <div className="flex items-center justify-between px-8 py-6 border-b border-slate-50">
+            <Card className="border-slate-200 bg-white rounded-xl shadow-sm overflow-hidden flex flex-col">
+              <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
                 <div className="flex items-center gap-3">
                   <Sparkles className="w-5 h-5 text-primary" />
                   <div>
-                    <h4 className="text-lg font-black font-display">Extracted Data</h4>
-                    <p className="text-xs text-slate-500 font-medium">Raw text output</p>
+                    <h4 className="text-lg font-bold text-slate-900">Extracted Data</h4>
+                    <p className="text-xs text-slate-500 font-normal">Raw text output</p>
                   </div>
                 </div>
                 <Button variant="outline" size="sm" onClick={() => setStep("upload")} className="rounded-xl font-bold h-10 border-slate-200">
@@ -521,10 +561,10 @@ export default function CreatePaper() {
                 className="w-full min-h-[400px] p-8 bg-transparent focus:outline-none text-slate-700 leading-relaxed resize-none font-mono text-base"
                 placeholder="Scan results will appear here..."
               />
-              <div className="p-8 border-t border-slate-50 bg-slate-50/50 flex justify-end">
-                <Button onClick={processRawOcr} size="lg" className="h-14 px-10 rounded-2xl font-black shadow-xl shadow-primary/20 gap-3">
+              <div className="p-6 border-t border-slate-100 bg-slate-50/50 flex justify-end">
+                <Button onClick={processRawOcr} size="lg" className="h-12 px-8 rounded-lg font-bold shadow-sm gap-2">
                   <span>Confirm Questions</span>
-                  <ChevronRight className="w-5 h-5" />
+                  <ChevronRight className="w-4 h-4" />
                 </Button>
               </div>
             </Card>
@@ -539,84 +579,117 @@ export default function CreatePaper() {
           >
             <div className="flex flex-col md:flex-row justify-between items-end gap-6">
               <div className="space-y-1">
-                <h2 className="text-3xl font-black font-display text-slate-900 leading-none">Refine Questions</h2>
-                <p className="text-slate-500 font-medium">Fine-tune your exam with our smart editor.</p>
+                <h2 className="text-3xl font-bold tracking-tight text-slate-900 leading-none">Refine Questions</h2>
+                <p className="text-slate-500 font-normal">Fine-tune your exam with our smart editor.</p>
               </div>
               <div className="flex items-center gap-3">
-                <Button variant="outline" className="h-12 rounded-2xl border-slate-200 font-bold" onClick={() => setStep("method")}>
+                <Button variant="outline" className="h-10 rounded-lg border-slate-200 font-semibold" onClick={() => setStep("method")}>
                   <ArrowLeft className="w-4 h-4 mr-2" /> Back
                 </Button>
-                <Button onClick={handlePreviewSubmit} className="h-12 rounded-2xl font-black px-8 shadow-xl shadow-primary/20">
+                <Button onClick={handlePreviewSubmit} className="h-10 rounded-lg font-bold px-6 shadow-sm">
                   Next: Final Review <ChevronRight className="ml-2 w-4 h-4" />
                 </Button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
 
               {/* Sidebar — Paper Details */}
-              <div className="lg:col-span-1">
-                <Card className="border-slate-200/60 bg-white rounded-[2.5rem] shadow-sm p-8 sticky top-24 space-y-8">
+              <div className={cn("lg:col-span-4", isSidebarCollapsed && "hidden")}>
+                <Card className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 sticky top-24 space-y-6">
                   <div className="space-y-6">
                     <div className="space-y-4">
                       <div className="flex items-center gap-2 mb-2">
-                        <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                          <School className="w-3.5 h-3.5" />
-                        </div>
-                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Exam Identity</p>
+                        <School className="w-4 h-4 text-slate-500" />
+                        <h4 className="text-sm font-semibold text-slate-700">Exam Identity</h4>
                       </div>
                       <div className="space-y-4">
                         <div className="space-y-1.5">
-                          <Label className="text-xs font-bold text-slate-500 uppercase ml-1">Institute Name</Label>
-                          <Input value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. Modern School" className="h-11 border-slate-200/60 rounded-xl bg-slate-50/50" />
+                          <Label className="text-xs font-medium text-slate-500">Institute Name <span className="text-red-500">*</span></Label>
+                          <Input value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="e.g. Modern School" className="h-10 border-slate-200 rounded-md bg-white shadow-sm focus:ring-slate-100" />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs font-bold text-slate-500 uppercase ml-1">Exam Header</Label>
-                          <Input value={examTitle} onChange={(e) => setExamTitle(e.target.value)} placeholder="e.g. Semester 1" className="h-11 border-slate-200/60 rounded-xl bg-slate-50/50" />
+                          <Label className="text-xs font-medium text-slate-500">Exam Header <span className="text-red-500">*</span></Label>
+                          <Input value={examTitle} onChange={(e) => setExamTitle(e.target.value)} placeholder="e.g. Semester 1" className="h-10 border-slate-200 rounded-md bg-white shadow-sm focus:ring-slate-100" />
                         </div>
                       </div>
                     </div>
 
-                    <div className="space-y-4">
+                    <div className="space-y-4 pt-4 border-t border-slate-100">
                       <div className="flex items-center gap-2 mb-2">
-                        <div className="w-6 h-6 rounded-lg bg-orange-50 text-orange-500 flex items-center justify-center">
-                          <BookOpen className="w-3.5 h-3.5" />
-                        </div>
-                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Subject Details</p>
+                        <BookOpen className="w-4 h-4 text-slate-500" />
+                        <h4 className="text-sm font-semibold text-slate-700">Subject Details</h4>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1.5">
-                          <Label className="text-xs font-bold text-slate-500 uppercase ml-1">Class</Label>
-                          <Input value={className} onChange={(e) => setClassName(e.target.value)} placeholder="10th" className="h-11 border-slate-200/60 rounded-xl bg-slate-50/50" />
+                          <Label className="text-xs font-medium text-slate-500">Class <span className="text-red-500">*</span></Label>
+                          <Input value={className} onChange={(e) => setClassName(e.target.value)} placeholder="10th" className="h-10 border-slate-200 rounded-md bg-white shadow-sm focus:ring-slate-100" />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs font-bold text-slate-500 uppercase ml-1">Subject</Label>
-                          <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Biology" className="h-11 border-slate-200/60 rounded-xl bg-slate-50/50" />
+                          <Label className="text-xs font-medium text-slate-500">Subject <span className="text-red-500">*</span></Label>
+                          <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Biology" className="h-10 border-slate-200 rounded-md bg-white shadow-sm focus:ring-slate-100" />
+                        </div>
+                      </div>
+
+                      <div className="space-y-4 mt-2">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-medium text-slate-500">Time Limit</Label>
+                          <Input value={time} onChange={(e) => setTime(e.target.value)} placeholder="3 Hours" className="h-10 border-slate-200 rounded-md bg-white shadow-sm focus:ring-slate-100" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-medium text-slate-500">Instructions (Multiline)</Label>
+                          <textarea
+                            value={instructionsText}
+                            onChange={(e) => setInstructionsText(e.target.value)}
+                            placeholder="General Instructions..."
+                            className="w-full h-24 p-3 border border-slate-200 rounded-md bg-white shadow-sm focus:outline-none focus:ring-4 focus:ring-slate-100 text-sm font-normal resize-none"
+                          />
                         </div>
                       </div>
                     </div>
 
-                    <div className="space-y-4">
+                    <div className="space-y-4 pt-4 border-t border-slate-100">
                       <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-500 flex items-center justify-center">
-                            <ImageIcon className="w-3.5 h-3.5" />
-                          </div>
-                          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Branding</p>
+                          <ImageIcon className="w-4 h-4 text-slate-500" />
+                          <h4 className="text-sm font-semibold text-slate-700">Branding</h4>
                         </div>
-                        {!restriction.allowCustomLogo && <span className="text-[8px] font-black uppercase text-primary bg-primary/10 px-2 py-0.5 rounded-full">Premium</span>}
                       </div>
-                      <button
-                        disabled={!restriction.allowCustomLogo}
-                        onClick={() => toast({ title: "Custom Logo", description: "This feature is coming soon for Premium users!" })}
-                        className={cn(
-                          "w-full h-24 border-2 border-dashed rounded-3xl flex flex-col items-center justify-center transition-all",
-                          restriction.allowCustomLogo ? "border-slate-200 hover:border-primary/40 hover:bg-slate-50 cursor-pointer" : "border-slate-100 bg-slate-50/50 cursor-not-allowed opacity-60"
-                        )}
-                      >
-                        <UploadCloud className="w-6 h-6 text-slate-300 mb-2" />
-                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Upload School Logo</span>
-                      </button>
+                      <div className="relative">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            if (e.target.files && e.target.files[0]) {
+                              const file = e.target.files[0];
+                              const reader = new FileReader();
+                              reader.onload = (evt) => {
+                                setSchoolLogo(evt.target?.result as string);
+                                toast({ title: "Logo Added!", description: "School logo successfully loaded." });
+                              };
+                              reader.readAsDataURL(file);
+                            }
+                          }}
+                          className="absolute inset-0 opacity-0 cursor-pointer z-10 w-full h-full"
+                        />
+                        <div className={cn(
+                          "w-full h-24 border border-dashed rounded-md flex flex-col items-center justify-center transition-all bg-slate-50 hover:bg-slate-100 border-slate-300",
+                          schoolLogo && "border-slate-300 bg-white"
+                        )}>
+                          {schoolLogo ? (
+                            <div className="flex flex-col items-center gap-2">
+                              <img src={schoolLogo} alt="Logo" className="w-10 h-10 object-contain rounded border border-slate-200 bg-white" />
+                              <span className="text-xs font-medium text-slate-600">Change Logo</span>
+                            </div>
+                          ) : (
+                            <>
+                              <UploadCloud className="w-5 h-5 text-slate-400 mb-2" />
+                              <span className="text-xs font-medium text-slate-600 mb-1">Click to Upload School Logo</span>
+                              <span className="text-[10px] text-slate-400 font-normal">JPEG or PNG (Max 2MB)</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -636,25 +709,44 @@ export default function CreatePaper() {
               </div>
 
               {/* Question List */}
-              <div className="lg:col-span-3 space-y-6">
+              <div className={cn(isSidebarCollapsed ? "lg:col-span-12" : "lg:col-span-8", "space-y-6")}>
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-2xl font-black font-display text-slate-900">Exam Sections</h3>
-                  <Button
-                    onClick={() => {
-                      if (questions.length >= restriction.maxQuestions) {
-                        toast({
-                          title: "Limit Reached",
-                          description: `Your plan allows max ${restriction.maxQuestions} questions per paper.`,
-                          variant: "destructive"
-                        });
-                        return;
-                      }
-                      handleAddQuestion();
-                    }}
-                    className="rounded-xl h-10 px-4 gap-2 bg-slate-900 shadow-lg"
-                  >
-                    <Plus className="w-4 h-4" /> Add Question
-                  </Button>
+                  <div className="flex items-center gap-3">
+                    <Button
+                      onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                      variant="outline"
+                      size="icon"
+                      className="rounded-lg h-9 w-9 border-slate-200 text-slate-500 hover:bg-slate-50 font-bold"
+                    >
+                      {isSidebarCollapsed ? <ChevronRightIcon className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+                    </Button>
+                    <h3 className="text-2xl font-bold tracking-tight text-slate-900">Exam Sections</h3>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Button
+                      onClick={handleAddSection}
+                      variant="outline"
+                      className="rounded-lg h-9 px-4 gap-2 border-primary/20 text-primary hover:bg-primary/5 font-semibold text-xs uppercase tracking-wider"
+                    >
+                      <Plus className="w-4 h-4" /> Add Section
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        if (questions.length >= restriction.maxQuestions) {
+                          toast({
+                            title: "Limit Reached",
+                            description: `Your plan allows max ${restriction.maxQuestions} questions per paper.`,
+                            variant: "destructive"
+                          });
+                          return;
+                        }
+                        handleAddQuestion();
+                      }}
+                      className="rounded-lg h-9 px-4 gap-2 bg-slate-900 hover:bg-slate-800 text-white shadow-sm font-semibold text-xs uppercase tracking-wider"
+                    >
+                      <Plus className="w-4 h-4" /> Add Question
+                    </Button>
+                  </div>
                 </div>
 
                 {questions.length === 0 ? (
@@ -667,22 +759,132 @@ export default function CreatePaper() {
                     <Button onClick={handleAddQuestion} variant="outline" className="border-slate-200 rounded-xl font-bold">New Question</Button>
                   </div>
                 ) : (
-                  <div className="space-y-6">
-                    {questions.map((q, i) => (
-                      <QuestionEditor key={q.id} index={i} question={q} onUpdate={handleUpdateQuestion} onDelete={handleDeleteQuestion} />
-                    ))}
+                  <div className="space-y-10">
+                    {(() => {
+                      const groupedSections: { section: QuestionItem | null; questions: QuestionItem[] }[] = [];
+                      let currentSection: { section: QuestionItem | null; questions: QuestionItem[] } = { section: null, questions: [] };
+
+                      questions.forEach((q) => {
+                        if (q.type === "section_header") {
+                          if (currentSection.section || currentSection.questions.length > 0) {
+                            groupedSections.push(currentSection);
+                          }
+                          currentSection = { section: q, questions: [] };
+                        } else {
+                          currentSection.questions.push(q);
+                        }
+                      });
+
+                      if (currentSection.section || currentSection.questions.length > 0) {
+                        groupedSections.push(currentSection);
+                      }
+
+                      return groupedSections.map((group, groupIdx) => (
+                        <Card key={group.section?.id || `section-${groupIdx}`} className="border border-slate-200 bg-white rounded-[2.5rem] shadow-sm p-8 space-y-6">
+                          {/* Section Header */}
+                          {group.section ? (
+                            <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                              <div className="flex-1 flex flex-col gap-1.5">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-primary/10 text-primary font-black text-[10px] uppercase tracking-widest border border-primary/20 w-fit">
+                                  Section Header
+                                </span>
+                                <Input
+                                  value={group.section.text}
+                                  onChange={(e) => handleUpdateQuestion(group.section!.id, { text: e.target.value })}
+                                  className="text-lg md:text-xl font-bold text-slate-800 tracking-tight border-0 focus-visible:ring-0 bg-transparent p-0 placeholder:text-slate-400"
+                                  placeholder="e.g. Section A: Multiple Choice Questions"
+                                />
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-slate-400 hover:text-destructive transition-colors h-11 w-11 rounded-xl"
+                                onClick={() => handleDeleteQuestion(group.section!.id)}
+                              >
+                                <Trash2 className="w-5 h-5" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">General Questions</span>
+                            </div>
+                          )}
+
+                          {/* Section Questions */}
+                          <div className="space-y-6">
+                            {group.questions.map((q, qIdx) => (
+                              <div key={q.id} className="relative space-y-4">
+                                <QuestionEditor
+                                  index={qIdx}
+                                  question={q}
+                                  onUpdate={handleUpdateQuestion}
+                                  onDelete={handleDeleteQuestion}
+                                  isNested={true}
+                                />
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Section Add Question */}
+                          <Button
+                            onClick={() => {
+                              const lastInSec = group.questions[group.questions.length - 1] || group.section;
+                              if (lastInSec) {
+                                const idx = questions.findIndex(item => item.id === lastInSec.id);
+                                const newQ: QuestionItem = { id: Math.random().toString(36).slice(2, 11), text: "", type: "question", marks: 1 };
+                                setQuestions(qs => [...qs.slice(0, idx + 1), newQ, ...qs.slice(idx + 1)]);
+                              } else {
+                                handleAddQuestion();
+                              }
+                            }}
+                            variant="outline"
+                            className="w-full h-12 rounded-xl border-dashed border-2 hover:border-primary/40 hover:bg-primary/5 text-primary gap-2 font-bold mt-4"
+                          >
+                            <Plus className="w-4 h-4" /> Add Question to this Section
+                          </Button>
+                        </Card>
+                      ));
+                    })()}
 
                     <button
-                      onClick={handleAddQuestion}
+                      onClick={handleAddSection}
                       className="w-full h-24 border-2 border-dashed border-slate-200 rounded-[2rem] flex flex-col items-center justify-center group hover:border-primary/40 hover:bg-primary/5 transition-all text-slate-300 hover:text-primary mt-10"
                     >
                       <Plus className="w-8 h-8 group-hover:scale-110 transition-transform mb-1" />
-                      <span className="text-xs font-black uppercase tracking-widest">Append Next Question</span>
+                      <span className="text-xs font-black uppercase tracking-widest">Append Next Section</span>
                     </button>
                   </div>
                 )}
               </div>
             </div>
+
+            {/* Sticky Bottom Bar for Next Step */}
+            <motion.div 
+              initial={{ y: 100 }}
+              animate={{ y: 0 }}
+              className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-white/80 backdrop-blur-xl border border-slate-200/60 p-4 rounded-3xl shadow-2xl flex items-center gap-6 lg:hidden w-[90%] md:w-auto"
+            >
+              <div className="hidden md:flex flex-col">
+                <span className="text-[10px] font-black uppercase text-slate-400">Total Marks</span>
+                <span className="text-sm font-black text-slate-900">{totalMarks} Marks</span>
+              </div>
+              <div className="h-8 w-[1px] bg-slate-200 hidden md:block" />
+              <Button onClick={handlePreviewSubmit} className="h-12 rounded-2xl font-black px-8 shadow-xl shadow-primary/20 flex-1 md:flex-none">
+                Next: Final Review <ChevronRight className="ml-2 w-4 h-4" />
+              </Button>
+            </motion.div>
+
+            {/* Desktop Sticky Bar (Only visible if sidebar is collapsed or on large screens) */}
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="fixed bottom-8 right-8 z-50 hidden lg:flex"
+            >
+               <Button onClick={handlePreviewSubmit} size="lg" className="h-16 rounded-2xl font-black px-10 shadow-2xl shadow-primary/30 gap-3 group">
+                <span>Final Review</span>
+                <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              </Button>
+            </motion.div>
           </motion.div>
         )}
 
@@ -805,7 +1007,7 @@ export default function CreatePaper() {
                   variant="outline"
                   disabled={!restriction.allowWordDownload}
                   className={cn(
-                    "w-full h-16 rounded-[1.25rem] font-black text-lg gap-3 border-slate-200 relative overflow-hidden",
+                    "w-full h-14 rounded-xl font-bold text-base gap-3 border-slate-200 relative overflow-hidden shadow-sm",
                     !restriction.allowWordDownload && "opacity-60 cursor-not-allowed bg-slate-50"
                   )}
                   onClick={() => toast({ title: "Word Download", description: "Your Word (.docx) file is being prepared." })}
@@ -813,7 +1015,7 @@ export default function CreatePaper() {
                   <FileText className="w-5 h-5 text-blue-500" />
                   Download Word (.docx)
                   {!restriction.allowWordDownload && (
-                    <div className="absolute top-2 right-2 bg-primary text-slate-900 text-[7px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-tighter shadow-sm">
+                    <div className="absolute top-2 right-2 bg-primary text-slate-900 text-[8px] font-bold px-2 py-0.5 rounded-full uppercase tracking-tighter shadow-sm">
                       Pro Feature
                     </div>
                   )}
@@ -821,14 +1023,14 @@ export default function CreatePaper() {
                 <div className="flex gap-4">
                   <Button
                     variant="outline"
-                    className="flex-1 h-14 rounded-2xl border-slate-200 font-bold"
+                    className="flex-1 h-11 rounded-lg border-slate-200 font-semibold text-slate-600"
                     onClick={() => setLocation("/dashboard")}
                   >
                     Return Home
                   </Button>
                   <Button
                     variant="outline"
-                    className="flex-1 h-14 rounded-2xl border-slate-200 font-bold"
+                    className="flex-1 h-11 rounded-lg border-slate-200 font-semibold text-slate-600"
                     onClick={() => {
                       setStep("template");
                       setQuestions([]);
@@ -868,8 +1070,8 @@ function ReviewItem({ label, value, icon: Icon }: any) {
         <Icon className="w-5 h-5" />
       </div>
       <div>
-        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">{label}</p>
-        <p className="text-sm font-bold text-slate-800 leading-none">{value}</p>
+        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1.5">{label}</p>
+        <p className="text-sm font-bold text-slate-900 leading-none">{value}</p>
       </div>
     </div>
   );

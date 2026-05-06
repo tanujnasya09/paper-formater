@@ -18,6 +18,7 @@ import BillingPage from "@/pages/billing";
 import BatchOCR from "./pages/batch-ocr";
 import FeaturesPage from "@/pages/features";
 import HowItWorksPage from "@/pages/how-it-works";
+import PaymentPage from "@/pages/payment";
 
 function Router() {
   return (
@@ -31,6 +32,7 @@ function Router() {
       <Route path="/create" component={CreatePaper} />
       <Route path="/pricing" component={Pricing} />
       <Route path="/billing" component={BillingPage} />
+      <Route path="/payment" component={PaymentPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/features" component={FeaturesPage} />
       <Route path="/how-it-works" component={HowItWorksPage} />

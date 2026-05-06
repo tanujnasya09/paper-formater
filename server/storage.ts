@@ -335,7 +335,7 @@ export class DatabaseStorage implements IStorage {
     if (existing.length > 0) {
       await db
         .update(paperAnalytics)
-        .set({ viewCount: existing[0].viewCount + 1 })
+        .set({ viewCount: (existing[0].viewCount || 0) + 1 })
         .where(eq(paperAnalytics.paperId, paperId));
     } else {
       const paper = await this.getPaperById(paperId);
@@ -360,7 +360,7 @@ export class DatabaseStorage implements IStorage {
     if (existing.length > 0) {
       await db
         .update(paperAnalytics)
-        .set({ downloadCount: existing[0].downloadCount + 1 })
+        .set({ downloadCount: (existing[0].downloadCount || 0) + 1 })
         .where(eq(paperAnalytics.paperId, paperId));
     } else {
       const paper = await this.getPaperById(paperId);

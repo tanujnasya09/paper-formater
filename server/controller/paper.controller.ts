@@ -32,8 +32,8 @@ export async function generatePaper(
         const input = generatePdfRequestSchema.parse(req.body);
         const { subject, class: className, schoolName, examName, maxMarks } = input;
 
-        // Restrictions removed for testing
-        const isWatermarked = false; // Disable watermark for testing all features
+        // Watermark if user is not premium
+        const isWatermarked = !user.isPremium;
 
         const totalQuestions = input.sections.reduce(
             (sum, sec) => sum + sec.questions.length,
@@ -43,8 +43,12 @@ export async function generatePaper(
         // Generate PDF
         const { pdfUrl } = await paperService.generatePdf(input as any, isWatermarked);
 
-        // Credit deduction disabled for testing
-        const remainingCredits = user.credits;
+        // Deduct 1 credit if not already 0
+        let remainingCredits = user.credits;
+        if (remainingCredits > 0) {
+            remainingCredits -= 1;
+            await storage.updateUserCredits(user.id, remainingCredits);
+        }
 
         // Save paper
         const paper = await storage.createPaper({
@@ -145,7 +149,7 @@ export async function getPaper(
         }
 
         const { id } = req.params;
-        const paperId = parseInt(id, 10);
+        const paperId = parseInt(id as string, 10);
 
         if (isNaN(paperId)) {
             res.status(400).json({ message: "Invalid paper ID" });
@@ -188,7 +192,7 @@ export async function updatePaper(
         }
 
         const { id } = req.params;
-        const paperId = parseInt(id, 10);
+        const paperId = parseInt(id as string, 10);
 
         if (isNaN(paperId)) {
             res.status(400).json({ message: "Invalid paper ID" });
@@ -246,7 +250,7 @@ export async function deletePaper(
         }
 
         const { id } = req.params;
-        const paperId = parseInt(id, 10);
+        const paperId = parseInt(id as string, 10);
 
         if (isNaN(paperId)) {
             res.status(400).json({ message: "Invalid paper ID" });
@@ -326,7 +330,7 @@ export async function trackView(
         }
 
         const { id } = req.params;
-        const paperId = parseInt(id, 10);
+        const paperId = parseInt(id as string, 10);
 
         if (isNaN(paperId)) {
             res.status(400).json({ message: "Invalid paper ID" });
@@ -359,7 +363,7 @@ export async function trackDownload(
         }
 
         const { id } = req.params;
-        const paperId = parseInt(id, 10);
+        const paperId = parseInt(id as string, 10);
 
         if (isNaN(paperId)) {
             res.status(400).json({ message: "Invalid paper ID" });

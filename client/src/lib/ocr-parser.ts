@@ -6,16 +6,17 @@ import { type QuestionItem } from "@shared/schema";
  *   Q1.  Q.1  1.  1)  (1)  Question 1  प्र.1  Q 1.
  */
 const QUESTION_START_PATTERNS = [
-    /^Q[\s.]?\d+[\s.)]/i,          // Q1. Q.1 Q 1.
+    /^Q[\s.]?\d+[\s.)\-]/i,        // Q1. Q.1 Q 1. Q-1
     /^Question\s+\d+/i,            // Question 1
-    /^\d+\s*[.)]\s+/,              // 1. 1) 1 .
-    /^\(\d+\)\s+/,                 // (1)
+    /^\d+[\s.)\-]+/,               // 1. 1) 1 . 1- 1 
+    /^\(\d+\)\s*/,                 // (1)
     /^प्र\s*\.?\s*\d+/,            // Hindi: प्र.1
+    /^प्रश्न\s*\d+/,               // Hindi: प्रश्न 1
     /^ప్రశ్న\s*\d+/,               // Telugu
     /^கேள்வி\s*\d+/i,              // Tamil
     /^ಪ್ರಶ್ನೆ\s*\d+/,              // Kannada
     /^প্রশ্ন\s*\d+/,               // Bengali
-    /^[ivxlIVXL]+[.)]\s+/,        // Roman numerals: i. ii. iii.
+    /^[ivxlIVXL]+[.)]\s+/,         // Roman numerals: i. ii. iii.
 ];
 
 /** Marks patterns: [5], (5), [5 marks], (5 marks), 5 marks */
@@ -26,12 +27,27 @@ const MARKS_PATTERNS = [
     /\[(\d+)\]$/,
 ];
 
-/** Section header patterns */
+/** Section header patterns: Section A, Part-1, Group B, Set C, etc. */
 const SECTION_PATTERNS = [
-    /^section\s+[a-z]/i,
-    /^part\s+[a-z\d]/i,
-    /^भाग\s+[अआइ]/,
+    /^section\s*[a-z\d]/i,
+    /^part\s*[- ]?[a-z\d]/i,
+    /^group\s*[a-z\d]/i,
+    /^set\s*[a-z\d]/i,
+    /^unit\s*[a-z\d]/i,
+    /^भाग\s+[अआइकखग]/,
     /^खण्ड\s+/,
+    /^विभाग\s+/,
+    /^instructions?\s*[:\-]?$/i, // General instructions
+    /^note\s*[:\-]?/i,           // General notes
+    /^नोट\s*[:\-]?/i,            // Hindi Note
+];
+
+/** MCQ Option patterns: (a), b), 1. , A. , (क) */
+const MCQ_OPTION_PATTERNS = [
+    /^\(?[a-d]\)[.\s]/i,      // (a) or a)
+    /^[a-d]\.\s/i,            // a. 
+    /^\(?[1-4]\)[.\s]/,       // (1) or 1)
+    /^\(?[कखगघ]\)[.\s]?/,     // Hindi: (क), ख), (ग)
 ];
 
 function isQuestionStart(line: string): boolean {
@@ -40,6 +56,10 @@ function isQuestionStart(line: string): boolean {
 
 function isSectionHeader(line: string): boolean {
     return SECTION_PATTERNS.some((p) => p.test(line.trim()));
+}
+
+function isMcqOption(line: string): boolean {
+    return MCQ_OPTION_PATTERNS.some((p) => p.test(line.trim()));
 }
 
 function extractMarks(line: string): { text: string; marks: number } {
@@ -71,72 +91,79 @@ function makeId(): string {
  */
 export function parseOcrToQuestions(rawText: string): {
     questions: QuestionItem[];
-    sections: string[];
 } {
     const lines = rawText
         .split("\n")
         .map((l) => l.trim())
         .filter((l) => l.length > 2);
 
-    const sections: string[] = [];
-    const questionBlocks: string[][] = [];
+    const questionBlocks: { lines: string[]; isHeader: boolean }[] = [];
     let currentBlock: string[] = [];
-    let hasNumberedQuestions = false;
+    let currentIsHeader = false;
 
-    // First pass: check if ANY line looks like a numbered question
-    hasNumberedQuestions = lines.some(isQuestionStart);
+    for (const line of lines) {
+        const isHeader = isSectionHeader(line);
+        const isStart = isQuestionStart(line);
 
-    if (hasNumberedQuestions) {
-        // Group lines into numbered question blocks
-        for (const line of lines) {
-            if (isSectionHeader(line)) {
-                sections.push(line);
-                if (currentBlock.length > 0) {
-                    questionBlocks.push(currentBlock);
-                    currentBlock = [];
-                }
-                continue;
+        if (isHeader || isStart) {
+            if (currentBlock.length > 0) {
+                questionBlocks.push({ lines: currentBlock, isHeader: currentIsHeader });
             }
-
-            if (isQuestionStart(line) && currentBlock.length > 0) {
-                questionBlocks.push(currentBlock);
-                currentBlock = [line];
-            } else {
-                currentBlock.push(line);
-            }
+            currentBlock = [line];
+            currentIsHeader = isHeader;
+        } else {
+            currentBlock.push(line);
         }
-        if (currentBlock.length > 0) questionBlocks.push(currentBlock);
-    } else {
-        // Fallback: split by blank-line-separated paragraphs
-        // (better than splitting every single line)
-        const paragraphs = rawText
-            .split(/\n\s*\n/)
-            .map((p) => p.replace(/\n/g, " ").trim())
-            .filter((p) => p.length > 5);
-
-        for (const para of paragraphs) {
-            questionBlocks.push([para]);
-        }
+    }
+    if (currentBlock.length > 0) {
+        questionBlocks.push({ lines: currentBlock, isHeader: currentIsHeader });
     }
 
     // Convert blocks to QuestionItem
     const questions: QuestionItem[] = questionBlocks
         .map((block): QuestionItem | null => {
-            const fullText = block.join(" ").trim();
+            const fullText = block.lines.join(" ").trim();
             if (!fullText || fullText.length < 3) return null;
 
+            if (block.isHeader) {
+                return {
+                    id: makeId(),
+                    text: fullText,
+                    type: "section_header",
+                    marks: 0,
+                };
+            }
+
             const { text, marks } = extractMarks(fullText);
+            
+            // Auto-detect MCQ type if any line within the block (except the first one which is the question) looks like an option
+            // Or if the full text contains patterns like (a)... (b)...
+            const isMcq = block.lines.some((l, idx) => idx > 0 && isMcqOption(l)) || 
+                          /\([a-dकखगघ]\)/i.test(fullText) || 
+                          /[a-d]\.\s/.test(fullText);
+
+            let options: string[] | undefined = undefined;
+            let finalText = text;
+
+            if (isMcq) {
+                const optionMatches = finalText.match(/\([a-dकखगघ]\)[^()]+/gi);
+                if (optionMatches && optionMatches.length >= 2) {
+                    options = optionMatches.map(o => o.replace(/^\([a-dकखगघ]\)\s*/i, '').trim());
+                    finalText = finalText.replace(/\([a-dकखगघ]\)[^()]+/gi, '').trim();
+                }
+            }
 
             return {
                 id: makeId(),
-                text,
-                type: "question" as const,
+                text: finalText,
+                type: (isMcq ? "mcq" : "question") as any,
                 marks,
+                options,
             };
         })
         .filter((q): q is QuestionItem => q !== null);
 
-    return { questions, sections };
+    return { questions };
 }
 
 /**
